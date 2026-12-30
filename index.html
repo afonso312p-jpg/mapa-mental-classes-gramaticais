@@ -1,0 +1,2086 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mapa Mental Interativo — 10 Classes Gramaticais</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='6' fill='%232563EB'/%3E%3Ccircle cx='6' cy='8' r='3.5' fill='%23DB2777'/%3E%3Ccircle cx='26' cy='8' r='3.5' fill='%23059669'/%3E%3Ccircle cx='6' cy='24' r='3.5' fill='%23D97706'/%3E%3Ccircle cx='26' cy='24' r='3.5' fill='%23EA580C'/%3E%3C/svg%3E" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+    }
+
+    /* Smooth custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 9999px;
+    }
+
+    /* Mind map canvas interactions */
+    #map-viewport {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      overflow: hidden;
+      position: relative;
+      cursor: grab;
+    }
+    #map-viewport.is-dragging {
+      cursor: grabbing;
+    }
+    #map-world {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 2800px;
+      height: 1480px;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    .mind-node {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, filter 0.22s ease;
+    }
+    .mind-node:hover {
+      z-index: 30;
+    }
+    .mind-node.is-dimmed {
+      opacity: 0.24;
+      filter: grayscale(0.55);
+    }
+    .mind-node.is-highlighted {
+      z-index: 35;
+    }
+
+    .class-card-inner {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .branch-path {
+      transition: stroke-opacity 0.25s ease, stroke-width 0.25s ease;
+    }
+
+    @keyframes pulseSoft {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+    .center-pulse {
+      animation: pulseSoft 4.5s ease-in-out infinite;
+    }
+
+    /* Flashcard 3D flip */
+    .flip-perspective {
+      perspective: 1100px;
+    }
+    .flip-card {
+      position: relative;
+      width: 100%;
+      min-height: 360px;
+      transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: pointer;
+    }
+    .flip-card.is-flipped {
+      transform: rotateY(180deg);
+    }
+    .flip-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 24px;
+    }
+    .flip-face-back {
+      transform: rotateY(180deg);
+    }
+
+    /* Subtle dotted organic paper feel without heavy grid lines */
+    .creative-dots {
+      background-image: radial-gradient(color-mix(in srgb, var(--foreground) 10%, transparent) 1px, transparent 1px);
+      background-size: 26px 26px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen flex flex-col">
+
+  <!-- Top Header & Navigation -->
+  <header class="sticky top-0 z-40 bg-[var(--card)] border-b border-[var(--border)] px-3 sm:px-5 py-2.5">
+    <div class="max-w-7xl mx-auto flex flex-col gap-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border border-[var(--border)] bg-[var(--background)]" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 32 32" fill="none">
+              <circle cx="16" cy="16" r="6" fill="#2563EB"/>
+              <circle cx="6" cy="8" r="3" fill="#DB2777"/>
+              <circle cx="26" cy="8" r="3" fill="#059669"/>
+              <circle cx="6" cy="24" r="3" fill="#D97706"/>
+              <circle cx="26" cy="24" r="3" fill="#EA580C"/>
+              <path d="M11 12L8 9M21 12L24 9M11 20L8 23M21 20L24 23" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">
+              10 Classes Gramaticais — Mapa Mental Interativo
+            </h1>
+            <p class="text-xs text-[var(--muted-foreground)] truncate">
+              6 Variáveis (S-A-P-A-N-V) + 4 Invariáveis (A-C-I-P) • Cores, formas, desenhos e macetes
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="standalone-theme-btn" type="button" onclick="toggleStandaloneTheme()" class="hidden px-2.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-xs font-semibold hover:opacity-80 transition-opacity" title="Alternar tema claro/escuro">
+            🌙 Escuro
+          </button>
+          <div id="mastery-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-xs font-semibold">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-[var(--success)]"></span>
+            <span>Memorizadas: <strong id="mastery-count" class="tabular-nums">0</strong>/10</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- View Tabs -->
+      <nav class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-0.5" aria-label="Modos de visualização">
+        <button data-tab="mindmap" class="tab-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 border">
+          <span>🗺️</span><span>Mapa Mental</span>
+        </button>
+        <button data-tab="cards" class="tab-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 border">
+          <span>🎨</span><span>Formas &amp; Fichas</span>
+        </button>
+        <button data-tab="xray" class="tab-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 border">
+          <span>🔍</span><span>Frase Raio-X</span>
+        </button>
+        <button data-tab="study" class="tab-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 border">
+          <span>🧠</span><span>Memorizar &amp; Quiz</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 flex flex-col min-h-0">
+
+    <!-- VIEW 1: MIND MAP -->
+    <section id="view-mindmap" class="flex-1 flex flex-col min-h-0">
+      <!-- Compact Toolbar -->
+      <div class="bg-[var(--card)] border-b border-[var(--border)] px-3 sm:px-5 py-2">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+            <button data-filter="all" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors">Todas (10)</button>
+            <button data-filter="variavel" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors">🔄 Variáveis (6)</button>
+            <button data-filter="invariavel" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors">🪨 Invariáveis (4)</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
+            <div class="relative flex-1 sm:w-56 min-w-[160px]">
+              <input id="map-search" type="search" placeholder="Buscar classe, exemplo ou macete..." class="w-full pl-3 pr-3 py-1.5 rounded-lg text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+            </div>
+            <button id="toggle-all-sub" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--card)] transition-colors whitespace-nowrap">
+              ✨ Expandir Sub-ramos
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Canvas Area -->
+      <div id="map-viewport" class="flex-1 min-h-[500px] h-[calc(100vh-158px)] bg-[var(--background)] creative-dots">
+        <div id="map-world">
+          <!-- Back decorative halos & curved branches SVG -->
+          <svg id="map-svg-bg" width="2800" height="1480" viewBox="0 0 2800 1480" class="absolute inset-0 pointer-events-none">
+            <defs>
+              <radialGradient id="halo-var" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.12"/>
+                <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="halo-inv" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#10B981" stop-opacity="0.12"/>
+                <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <ellipse cx="760" cy="740" rx="680" ry="660" fill="url(#halo-var)"/>
+            <ellipse cx="2120" cy="740" rx="640" ry="640" fill="url(#halo-inv)"/>
+            <g id="branches-layer"></g>
+          </svg>
+
+          <!-- Interactive Nodes Layer -->
+          <div id="nodes-layer" class="absolute inset-0"></div>
+        </div>
+
+        <!-- Floating Zoom & Fit Controls -->
+        <div class="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 z-30 flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] shadow-lg">
+          <button id="zoom-out" title="Diminuir zoom (-)" aria-label="Diminuir zoom" class="w-8 h-8 rounded-xl flex items-center justify-center text-sm font-bold hover:bg-[var(--background)] border border-transparent hover:border-[var(--border)]">−</button>
+          <span id="zoom-label" class="px-1.5 text-xs font-mono tabular-nums text-[var(--muted-foreground)] min-w-[44px] text-center">100%</span>
+          <button id="zoom-in" title="Aumentar zoom (+)" aria-label="Aumentar zoom" class="w-8 h-8 rounded-xl flex items-center justify-center text-sm font-bold hover:bg-[var(--background)] border border-transparent hover:border-[var(--border)]">+</button>
+          <div class="w-px h-5 bg-[var(--border)] mx-0.5"></div>
+          <button id="zoom-fit" title="Ajustar todo o mapa na tela (0)" class="px-2.5 h-8 rounded-xl text-xs font-semibold hover:bg-[var(--background)] border border-transparent hover:border-[var(--border)]">Ajustar</button>
+        </div>
+
+        <!-- Floating Memory Legend Pill (desktop/tablet) -->
+        <div class="hidden sm:block absolute bottom-4 left-4 z-30 max-w-[calc(100%-210px)]">
+          <div class="px-3 py-2 rounded-2xl bg-[var(--card)]/95 backdrop-blur-sm border border-[var(--border)] shadow-md text-xs flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="font-semibold text-[var(--foreground)]">💡 Dica:</span>
+            <span class="text-[var(--muted-foreground)]">Arraste o fundo • Role para zoom • Clique em qualquer forma para abrir o dossiê</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: SHAPES & VISUAL CARDS -->
+    <section id="view-cards" class="hidden flex-1 overflow-y-auto px-3 sm:px-6 py-5">
+      <div class="max-w-7xl mx-auto space-y-6">
+        <!-- Mnemonic Banner -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] flex items-start gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-bold text-sm shrink-0">6</div>
+            <div>
+              <h2 class="text-sm font-bold">Classes VARIÁVEIS — Mnemônico: <span class="text-blue-500">S-A-P-A-N-V</span></h2>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+                Mudam de forma conforme gênero (o/a), número (s), grau ou tempo: <strong>S</strong>ubstantivo, <strong>A</strong>djetivo, <strong>P</strong>ronome, <strong>A</strong>rtigo, <strong>N</strong>umeral e <strong>V</strong>erbo.
+              </p>
+            </div>
+          </div>
+          <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] flex items-start gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shrink-0">4</div>
+            <div>
+              <h2 class="text-sm font-bold">Classes INVARIÁVEIS — Mnemônico: <span class="text-emerald-500">A-C-I-P</span></h2>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+                São como rochas — nunca vão para o plural nem mudam de gênero: <strong>A</strong>dvérbio, <strong>C</strong>onjunção, <strong>I</strong>nterjeição e <strong>P</strong>reposição.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <button data-card-filter="all" class="card-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold border">Todas (10)</button>
+            <button data-card-filter="variavel" class="card-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold border">Variáveis (6)</button>
+            <button data-card-filter="invariavel" class="card-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold border">Invariáveis (4)</button>
+          </div>
+          <span class="text-xs text-[var(--muted-foreground)]">Clique em qualquer forma para ver todos os subtipos e frases</span>
+        </div>
+
+        <div id="cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: SENTENCE X-RAY -->
+    <section id="view-xray" class="hidden flex-1 overflow-y-auto px-3 sm:px-6 py-5">
+      <div class="max-w-5xl mx-auto space-y-5">
+        <div class="p-4 sm:p-5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold">🔍 Laboratório Frase Raio-X</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Clique em qualquer palavra colorida da frase para descobrir sua classe, forma e função no contexto!</p>
+            </div>
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-semibold cursor-pointer">
+              <input id="xray-blind-toggle" type="checkbox" class="accent-[var(--primary)]" />
+              <span>🙈 Modo Desafio (ocultar cores/rótulos)</span>
+            </label>
+          </div>
+
+          <!-- Sentence Selector Pills -->
+          <div id="xray-selector" class="flex flex-wrap gap-2"></div>
+
+          <!-- Interactive Words Display -->
+          <div id="xray-sentence-box" class="p-4 sm:p-6 rounded-2xl bg-[var(--background)] border border-[var(--border)] flex flex-wrap items-end gap-x-2.5 gap-y-4"></div>
+
+          <!-- Word Inspector Output -->
+          <div id="xray-inspector" class="p-4 rounded-2xl border border-[var(--border)] bg-[var(--background)]"></div>
+        </div>
+
+        <!-- Mini Color Reference Strip -->
+        <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)]">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)] mb-3">Legenda Rápida de Cores &amp; Formas</h3>
+          <div id="xray-legend" class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: MEMORIZE (FLASHCARDS & QUIZ) -->
+    <section id="view-study" class="hidden flex-1 overflow-y-auto px-3 sm:px-6 py-5">
+      <div class="max-w-4xl mx-auto space-y-5">
+        <div class="flex items-center justify-center gap-2">
+          <button data-study-mode="flashcards" class="study-mode-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all">🃏 Flashcards de Memória</button>
+          <button data-study-mode="quiz" class="study-mode-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all">⚡ Quiz Relâmpago (10 Questões)</button>
+        </div>
+
+        <!-- Sub-view: Flashcards -->
+        <div id="study-flashcards" class="space-y-4">
+          <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)] px-1">
+            <span id="fc-progress">Carta 1 de 10</span>
+            <span>Clique no cartão para virar ↻</span>
+          </div>
+
+          <div class="flip-perspective">
+            <div id="flashcard-el" class="flip-card">
+              <div id="fc-front" class="flip-face p-6 bg-[var(--card)] border-2 flex flex-col items-center justify-center text-center gap-3 shadow-lg"></div>
+              <div id="fc-back" class="flip-face flip-face-back p-6 bg-[var(--card)] border-2 flex flex-col justify-between gap-3 shadow-lg overflow-y-auto"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <button id="fc-prev" class="px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--background)]">← Anterior</button>
+            <div class="flex items-center gap-2">
+              <button id="fc-toggle-mastered" class="px-4 py-2 rounded-xl text-xs font-semibold border transition-colors"></button>
+              <button id="fc-open-detail" class="px-3 py-2 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--background)]">Ver Dossiê Completo</button>
+            </div>
+            <button id="fc-next" class="px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--background)]">Próxima →</button>
+          </div>
+        </div>
+
+        <!-- Sub-view: Quiz -->
+        <div id="study-quiz" class="hidden space-y-4">
+          <div id="quiz-container" class="p-5 sm:p-6 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-4"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- DETAIL MODAL / DRAWER -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/55 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div id="modal-panel" class="w-full sm:max-w-2xl max-h-[92vh] sm:max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[var(--card)] border border-[var(--border)] shadow-2xl overflow-hidden">
+      <!-- Dynamic Modal Header -->
+      <div id="modal-header" class="p-4 sm:p-5 border-b border-[var(--border)] flex items-start justify-between gap-3"></div>
+      <!-- Dynamic Modal Body -->
+      <div id="modal-body" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5"></div>
+      <!-- Dynamic Modal Footer -->
+      <div id="modal-footer" class="p-3 sm:p-4 border-t border-[var(--border)] bg-[var(--background)] flex items-center justify-between gap-2"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. COMPLETE DATA FOR ALL 10 GRAMMATICAL CLASSES
+    // =========================================================================
+    const CLASSES = [
+      {
+        id: 'substantivo',
+        num: '01',
+        name: 'Substantivo',
+        nickname: 'O Rei que dá nome a tudo',
+        group: 'variavel',
+        color: '#2563EB',
+        badgeBg: '#1D4ED8',
+        rgb: '37, 99, 235',
+        shape: 'shield',
+        shapeLabel: 'Escudo Sólido',
+        mapPos: { x: 640, y: 255 },
+        satPos: [
+          { x: 295, y: 115, shape: 'octagonMini', title: '9 Tipos Principais', text: 'Comum, Próprio, Concreto, Abstrato, Coletivo, Simples, Composto...' },
+          { x: 265, y: 225, shape: 'ticket', title: 'Exemplos Reais', text: 'cachorro, Brasil, alegria, beija-flor, alcateia, pedreira' },
+          { x: 295, y: 335, shape: 'cloudMini', title: 'Macete do Escudo', text: 'Aceita O / A / UM antes? "O amor", "A mesa" → É Substantivo!' }
+        ],
+        meaning: 'Palavra que dá nome a seres (reais ou imaginários), objetos, lugares, sentimentos, qualidades e ações.',
+        mnemonic: 'Pergunte "O que é?" ou tente pôr O / A / UM na frente. Tudo que tem nome próprio ou comum é Substantivo!',
+        examplesQuick: ['cachorro', 'Brasil', 'alegria', 'alcateia', 'beija-flor'],
+        subtypes: [
+          { name: 'Comum vs Próprio', desc: 'Genérico vs específico (com letra maiúscula).', examples: ['cidade / Recife', 'menina / Sofia', 'planeta / Marte'] },
+          { name: 'Concreto vs Abstrato', desc: 'Existência própria (mesmo imaginária) vs sentimentos, ações ou qualidades.', examples: ['árvore, fada, vento', 'amor, corrida, beleza'] },
+          { name: 'Simples vs Composto', desc: 'Um único radical vs dois ou mais radicais.', examples: ['flor, tempo', 'couve-flor, girassol, guarda-chuva'] },
+          { name: 'Primitivo vs Derivado', desc: 'Palavra original vs formada a partir de outra.', examples: ['pedra / pedreira', 'ferro / ferreiro', 'livro / livraria'] },
+          { name: 'Coletivo', desc: 'No singular, representa um grupo de seres da mesma espécie.', examples: ['alcateia (lobos)', 'cardume (peixes)', 'constelação (estrelas)', 'enxame (abelhas)'] }
+        ],
+        sentences: [
+          { text: 'O <strong>beija-flor</strong> sobrevoou o <strong>jardim</strong> com muita <strong>leveza</strong>.', note: 'Ser concreto, lugar concreto e sentimento/qualidade abstrata.' },
+          { text: 'Um <strong>cardume</strong> prateado cruzou as águas do <strong>Amazonas</strong>.', note: 'Coletivo (cardume) e substantivo próprio (Amazonas).' },
+          { text: 'O <strong>não</strong> da diretora gerou <strong>surpresa</strong> na <strong>turma</strong>.', note: 'Qualquer palavra com artigo antes vira substantivo (substantivação).' }
+        ],
+        pitfall: 'Qualquer palavra (até um verbo ou advérbio!) vira substantivo se receber um artigo antes: "O <strong>cantar</strong> dos pássaros", "Um <strong>porquê</strong>".'
+      },
+      {
+        id: 'artigo',
+        num: '02',
+        name: 'Artigo',
+        nickname: 'O Holofote do Substantivo',
+        group: 'variavel',
+        color: '#0891B2',
+        badgeBg: '#0E7490',
+        rgb: '8, 145, 178',
+        shape: 'ribbon',
+        shapeLabel: 'Bandeirola de Arauto',
+        mapPos: { x: 1020, y: 245 },
+        satPos: [
+          { x: 770, y: 62, shape: 'pill', title: 'Definidos (Específicos)', text: 'o, a, os, as — "Aquele exato!"' },
+          { x: 1020, y: 56, shape: 'leaf', title: 'Indefinidos (Vagos)', text: 'um, uma, uns, umas — "Qualquer um"' },
+          { x: 1270, y: 62, shape: 'ticket', title: 'Dica de Ouro', text: 'Sempre vem ANTES do substantivo e revela gênero e número.' }
+        ],
+        meaning: 'Palavra que antecede o substantivo para determiná-lo (de modo preciso ou vago), indicando seu gênero e número.',
+        mnemonic: 'É o "escudeiro" que anuncia o Rei (Substantivo)! São só 8 palavras: O, A, OS, AS (foco exato) e UM, UMA, UNS, UMAS (genérico).',
+        examplesQuick: ['o', 'a', 'os', 'as', 'um', 'uma', 'uns', 'umas'],
+        subtypes: [
+          { name: 'Definidos', desc: 'Individualizam um ser já conhecido ou específico.', examples: ['o caderno', 'a estrela', 'os amigos', 'as ideias'] },
+          { name: 'Indefinidos', desc: 'Apresentam um ser de forma vaga, imprecisa.', examples: ['um livro', 'uma moeda', 'uns dias', 'umas nuvens'] },
+          { name: 'Com Preposição (Contrações)', desc: 'Unem preposição + artigo mantendo os dois papéis!', examples: ['do (de + o)', 'na (em + a)', 'pelo (por + o)', 'à (a + a)'] }
+        ],
+        sentences: [
+          { text: '<strong>A</strong> astronauta observou <strong>um</strong> planeta distante.', note: '"A" define alguém específica; "um" deixa o planeta vago.' },
+          { text: '<strong>Os</strong> estudantes entregaram <strong>umas</strong> cartas antigas.', note: 'Concordância imediata em gênero e número com o substantivo.' }
+        ],
+        pitfall: 'Cuidado! "Eu <strong>a</strong> encontrei" → "a" junto a verbo substitui um nome, portanto é <strong>Pronome</strong>. E "Comprei apenas <strong>um</strong> ingresso (não dois)" indica quantidade exata = <strong>Numeral</strong>.'
+      },
+      {
+        id: 'adjetivo',
+        num: '03',
+        name: 'Adjetivo',
+        nickname: 'O Pintor de Qualidades',
+        group: 'variavel',
+        color: '#DB2777',
+        badgeBg: '#BE185D',
+        rgb: '219, 39, 119',
+        shape: 'cloud',
+        shapeLabel: 'Nuvem Criativa',
+        mapPos: { x: 505, y: 575 },
+        satPos: [
+          { x: 175, y: 455, shape: 'cloudMini', title: 'Pinta o Substantivo', text: 'Qualidade, defeito, cor, estado ou origem (pátrio).' },
+          { x: 160, y: 565, shape: 'pill', title: 'Exemplos Coloridos', text: 'rápido, azul-celeste, baiano, corajosa, brilhante' },
+          { x: 175, y: 675, shape: 'leaf', title: 'Locução Adjetiva', text: '2+ palavras = 1 adjetivo: "de mãe" (materno), "do sol" (solar)' }
+        ],
+        meaning: 'Palavra que caracteriza, qualifica ou indica estado, defeito, aparência ou origem de um substantivo.',
+        mnemonic: 'Pergunte: "Como esse substantivo é?" Se a palavra pinta ou descreve o nome (e varia com ele: bonito/bonita), é Adjetivo!',
+        examplesQuick: ['veloz', 'brasileiro', 'azul-marinho', 'doce', 'corajosa'],
+        subtypes: [
+          { name: 'Restritivo vs Explicativo', desc: 'Diferencia o ser dos demais vs cita qualidade natural.', examples: ['fruta madura (restritivo)', 'neve fria (explicativo)'] },
+          { name: 'Primitivo vs Derivado', desc: 'Forma simples de origem vs derivado de outra palavra.', examples: ['bom / bondoso', 'triste / tristonho', 'azul / azulado'] },
+          { name: 'Pátrio (Gentílico)', desc: 'Indica nacionalidade, região ou origem.', examples: ['brasileiro', 'carioca', 'cearense', 'japonês'] },
+          { name: 'Composto & Locução Adjetiva', desc: 'Mais de um radical ou preposição + substantivo.', examples: ['verde-oliva', 'luso-brasileiro', 'amor de pai (paterno)'] }
+        ],
+        sentences: [
+          { text: 'O céu <strong>estrelado</strong> cobria a cidade <strong>silenciosa</strong>.', note: 'Caracteriza os substantivos "céu" e "cidade".' },
+          { text: 'O chef <strong>baiano</strong> preparou um prato <strong>picante</strong> e <strong>irresistível</strong>.', note: 'Adjetivo pátrio + qualidades do substantivo.' }
+        ],
+        pitfall: 'Adjetivo acompanha <strong>Substantivo</strong> e varia! Se modificar um Verbo sem variar, é Advérbio: "Carro <strong>rápido</strong>" (Adjetivo) ≠ "Ele correu <strong>rápido</strong>" (Advérbio).'
+      },
+      {
+        id: 'numeral',
+        num: '04',
+        name: 'Numeral',
+        nickname: 'O Contador & Organizador',
+        group: 'variavel',
+        color: '#D97706',
+        badgeBg: '#B45309',
+        rgb: '217, 119, 6',
+        shape: 'hexagon',
+        shapeLabel: 'Hexágono Exato',
+        mapPos: { x: 505, y: 905 },
+        satPos: [
+          { x: 175, y: 805, shape: 'octagonMini', title: '4 Tipos Clássicos', text: 'Cardinal (dois), Ordinal (2º), Multiplicativo (dobro), Fracionário (meio)' },
+          { x: 160, y: 915, shape: 'parallelogram', title: 'Coletivo Numérico', text: 'dúzia (12), dezena (10), centena (100), biênio (2 anos)' },
+          { x: 175, y: 1025, shape: 'ticket', title: 'Macete Matemático', text: 'Consegue escrever com número/fração (3, 1º, 2x, 1/4)? É Numeral!' }
+        ],
+        meaning: 'Palavra que expressa quantidade exata, ordem/posição em uma sequência, multiplicação ou fração de seres.',
+        mnemonic: 'Pense no Pódio + Calculadora: quantos? (1, 2, 3), qual posição? (1º, 2º), quantas vezes? (dobro), qual pedaço? (metade)!',
+        examplesQuick: ['três', 'primeiro', 'dobro', 'um terço', 'dúzia'],
+        subtypes: [
+          { name: 'Cardinais', desc: 'Indicam quantidade exata de seres.', examples: ['um, dois, dez, cinquenta, mil, ambos'] },
+          { name: 'Ordinais', desc: 'Indicam posição ou ordem numa série.', examples: ['primeiro, segundo, décimo, centésimo'] },
+          { name: 'Multiplicativos', desc: 'Indicam multiplicação de quantidade.', examples: ['dobro, triplo, quádruplo, décuplo'] },
+          { name: 'Fracionários', desc: 'Indicam divisão ou parte de um todo.', examples: ['meio, metade, um terço, três quartos'] },
+          { name: 'Coletivos', desc: 'Designam um conjunto numericamente exato.', examples: ['dúzia, dezena, centena, milheiro, década'] }
+        ],
+        sentences: [
+          { text: 'Ela conquistou o <strong>primeiro</strong> lugar com o <strong>triplo</strong> de acertos.', note: 'Ordinal (ordem) + multiplicativo.' },
+          { text: 'Comemos <strong>metade</strong> da pizza e sobraram <strong>quatro</strong> fatias.', note: 'Fracionário + cardinal.' }
+        ],
+        pitfall: '"<strong>Ambos</strong> os times venceram" → <strong>ambos</strong> significa "os dois" e é Numeral! Já palavras vagas como "vários" ou "muitos" são Pronomes Indefinidos.'
+      },
+      {
+        id: 'pronome',
+        num: '05',
+        name: 'Pronome',
+        nickname: 'O Dublê do Nome',
+        group: 'variavel',
+        color: '#7C3AED',
+        badgeBg: '#6D28D9',
+        rgb: '124, 58, 237',
+        shape: 'diamond',
+        shapeLabel: 'Diamante Espelho',
+        mapPos: { x: 640, y: 1225 },
+        satPos: [
+          { x: 295, y: 1145, shape: 'parallelogram', title: 'Pessoais & Possessivos', text: 'eu, ela, nos, comigo • meu, seu, nosso' },
+          { x: 265, y: 1255, shape: 'pill', title: 'Demonstrativos & Relativos', text: 'este, esse, aquilo • que, quem, onde, cujo' },
+          { x: 295, y: 1365, shape: 'cloudMini', title: 'Indefinidos & Pergunta', text: 'alguém, tudo, ninguém • qual? quanto?' }
+        ],
+        meaning: 'Palavra que substitui o substantivo (para não repeti-lo) ou o acompanha, indicando posse, posição ou pessoa do discurso.',
+        mnemonic: 'PRÓ-NOME = "Em prol do nome (substantivo)"! É o dublê que entra no palco no lugar do substantivo ("Ana saiu → Ela saiu") ou aponta ("meu, este").',
+        examplesQuick: ['eu', 'meu', 'aquele', 'alguém', 'que', 'você'],
+        subtypes: [
+          { name: 'Pessoais (Retos, Oblíquos, Tratamento)', desc: 'Indicam as 3 pessoas do discurso.', examples: ['eu, tu, ele, nós', 'me, se, o, lhe, comigo', 'você, senhor, Vossa Excelência'] },
+          { name: 'Possessivos', desc: 'Indicam posse em relação às pessoas.', examples: ['meu, minha, teu, seu, nosso, vosso'] },
+          { name: 'Demonstrativos', desc: 'Localizam no espaço, no tempo ou no texto.', examples: ['este, esse, aquele, isto, isso, aquilo'] },
+          { name: 'Indefinidos', desc: 'Referem-se ao substantivo de modo vago.', examples: ['alguém, ninguém, tudo, algo, vários, nenhum'] },
+          { name: 'Relativos & Interrogativos', desc: 'Retomam termo anterior ou formulam perguntas.', examples: ['que, quem, onde, cujo, o qual', 'quem?, qual?, quanto?'] }
+        ],
+        sentences: [
+          { text: '<strong>Nós</strong> emprestamos o <strong>nosso</strong> caderno para <strong>ela</strong>.', note: 'Pessoal reto, possessivo e pessoal tônico.' },
+          { text: '<strong>Aquele</strong> livro <strong>que</strong> <strong>você</strong> pediu pertence a <strong>alguém</strong>.', note: 'Demonstrativo, relativo, tratamento e indefinido.' }
+        ],
+        pitfall: '<strong>Este</strong> = perto de quem fala (ou o que vou dizer). <strong>Esse</strong> = perto de quem ouve (ou o que já disse). <strong>Aquele</strong> = longe dos dois!'
+      },
+      {
+        id: 'verbo',
+        num: '06',
+        name: 'Verbo',
+        nickname: 'O Motor da Frase',
+        group: 'variavel',
+        color: '#E11D48',
+        badgeBg: '#BE123C',
+        rgb: '225, 29, 72',
+        shape: 'gear',
+        shapeLabel: 'Engrenagem Ativa',
+        mapPos: { x: 1020, y: 1235 },
+        satPos: [
+          { x: 770, y: 1418, shape: 'octagonMini', title: 'Ação, Estado ou Fenômeno', text: 'correr (ação) • ser/estar (estado) • chover (natureza)' },
+          { x: 1020, y: 1424, shape: 'parallelogram', title: 'Modos & Tempos', text: 'Indicativo, Subjuntivo, Imperativo • Passado, Presente, Futuro' },
+          { x: 1270, y: 1418, shape: 'leaf', title: 'Formas Nominais', text: 'Infinitivo (-ar/-er/-ir), Gerúndio (-ndo), Particípio (-do)' }
+        ],
+        meaning: 'Palavra que expressa ação, estado, mudança de estado ou fenômeno da natureza, situando o fato no tempo e na pessoa.',
+        mnemonic: 'É o coração em movimento! Teste conjugando com EU / NÓS no passado, presente e futuro ("eu corro, nós corremos, amanhã correremos").',
+        examplesQuick: ['correr', 'ser', 'choveu', 'estudamos', 'cantando'],
+        subtypes: [
+          { name: 'Sentidos do Verbo', desc: 'O que o verbo expressa na oração.', examples: ['Ação: pular, ler', 'Estado: estar, permanecer', 'Fenômeno: trovejar, nevar'] },
+          { name: 'Modos Verbais', desc: 'Atitude de quem fala em relação ao fato.', examples: ['Indicativo (certeza): Eu estudo.', 'Subjuntivo (desejo/dúvida): Se eu estudasse...', 'Imperativo (ordem): Estude!'] },
+          { name: '3 Conjugações', desc: 'Pela terminação no infinitivo.', examples: ['1ª (-ar): amar, andar', '2ª (-er/-or): vender, pôr', '3ª (-ir): partir, sorrir'] },
+          { name: 'Formas Nominais', desc: 'Quando não está flexionado em tempo/modo.', examples: ['Infinitivo: criar', 'Gerúndio: criando', 'Particípio: criado'] }
+        ],
+        sentences: [
+          { text: 'Ontem <strong>choveu</strong>, hoje o sol <strong>brilha</strong> e amanhã <strong>viajaremos</strong>.', note: 'Fenômeno no passado, estado/ação no presente e ação no futuro.' },
+          { text: '<strong>Respire</strong> fundo se <strong>quiser</strong> manter a calma.', note: 'Modo imperativo (conselho) + subjuntivo (condição).' }
+        ],
+        pitfall: 'Verbos terminados em <strong>-or</strong> (pôr, compor, supor) pertencem à <strong>2ª conjugação</strong> (vêm do antigo "poer") — não existe 4ª conjugação!'
+      },
+      {
+        id: 'adverbio',
+        num: '07',
+        name: 'Advérbio',
+        nickname: 'O Tempero Invariável',
+        group: 'invariavel',
+        color: '#059669',
+        badgeBg: '#047857',
+        rgb: '5, 150, 105',
+        shape: 'arrowPill',
+        shapeLabel: 'Seta Direcional',
+        mapPos: { x: 1950, y: 265 },
+        satPos: [
+          { x: 2310, y: 125, shape: 'leaf', title: 'Quando? Onde? Como?', text: 'Tempo (hoje) • Lugar (aqui) • Modo (calmamente)' },
+          { x: 2350, y: 240, shape: 'pill', title: 'Quanto? Sim/Não/Dúvida', text: 'Intensidade (muito) • Negação (não) • Dúvida (talvez)' },
+          { x: 2320, y: 355, shape: 'ticket', title: 'Nunca Vai pro Plural!', text: '"Eles falam BEM / Eles estão MUITO felizes" (não muda!)' }
+        ],
+        meaning: 'Palavra invariável que modifica um verbo, um adjetivo ou outro advérbio, acrescentando uma circunstância.',
+        mnemonic: 'AD-VÉRBIO = "Junto ao verbo"! Funciona como tempero: indica QUANDO, ONDE, COMO e QUANTO, e NUNCA vai para o plural!',
+        examplesQuick: ['ontem', 'aqui', 'muito', 'calmamente', 'talvez', 'não'],
+        subtypes: [
+          { name: 'Tempo & Lugar', desc: 'Situam quando e onde a ação ocorre.', examples: ['ontem, hoje, cedo, sempre', 'aqui, ali, lá, perto, longe'] },
+          { name: 'Modo & Intensidade', desc: 'Mostram como acontece e com qual força.', examples: ['bem, mal, devagar, rapidamente', 'muito, pouco, bastante, demais, tão'] },
+          { name: 'Afirmação, Negação e Dúvida', desc: 'Modificam o valor de verdade da frase.', examples: ['sim, certamente', 'não, nunca, jamais', 'talvez, provavelmente'] },
+          { name: 'Locução Adverbial', desc: '2 ou mais palavras com função de advérbio.', examples: ['às vezes', 'de repente', 'com certeza', 'à noite'] }
+        ],
+        sentences: [
+          { text: '<strong>Ontem</strong> elas correram <strong>muito</strong> <strong>depressa</strong> por <strong>aqui</strong>.', note: 'Tempo + intensidade + modo + lugar — todos invariáveis!' },
+          { text: '<strong>Talvez</strong> o trem <strong>não</strong> chegue <strong>tão</strong> <strong>cedo</strong>.', note: 'Dúvida + negação + intensidade + tempo.' }
+        ],
+        pitfall: '"As alunas estudam <strong>muito</strong>" → Advérbio (não muda!). "<strong>Muitas</strong> alunas estudam" → Pronome Indefinido (acompanha substantivo e varia!).'
+      },
+      {
+        id: 'preposicao',
+        num: '08',
+        name: 'Preposição',
+        nickname: 'A Ponte entre Palavras',
+        group: 'invariavel',
+        color: '#4F46E5',
+        badgeBg: '#4338CA',
+        rgb: '79, 70, 229',
+        shape: 'arch',
+        shapeLabel: 'Ponte em Arco',
+        mapPos: { x: 2155, y: 575 },
+        satPos: [
+          { x: 2515, y: 460, shape: 'pill', title: 'Essenciais (Lista Clássica)', text: 'a, ante, até, após, com, contra, de, desde, em, entre, para, por, sem, sob, sobre, trás' },
+          { x: 2535, y: 570, shape: 'octagonMini', title: 'Acidentais & Locuções', text: 'como, durante, exceto, segundo • além de, graças a' },
+          { x: 2515, y: 680, shape: 'cloudMini', title: 'Liga Palavras + Sentido', text: 'Café COM leite (união) • Café SEM açúcar (falta)' }
+        ],
+        meaning: 'Palavra invariável que conecta duas palavras, subordinando a segunda à primeira e criando relações de posse, lugar, meio, causa ou companhia.',
+        mnemonic: 'É a PONTE que liga duas palavras! Decore a canção: "A, ante, até, após; com, contra, de, desde; em, entre, para, per, perante, por; sem, sob, sobre, trás!"',
+        examplesQuick: ['com', 'sem', 'de', 'para', 'entre', 'sobre', 'até'],
+        subtypes: [
+          { name: 'Preposições Essenciais', desc: 'Existem especificamente como preposição.', examples: ['a, ante, após, até, com, contra, de, desde, em, entre, para, perante, por, sem, sob, sobre, trás'] },
+          { name: 'Preposições Acidentais', desc: 'Outras classes usadas no papel de ponte.', examples: ['como, conforme, durante, exceto, salvo, segundo'] },
+          { name: 'Locuções Prepositivas', desc: 'Expressões que terminam em preposição.', examples: ['antes de, acima de, em frente a, graças a, apesar de'] }
+        ],
+        sentences: [
+          { text: 'Viajei <strong>de</strong> trem <strong>com</strong> amigos <strong>até</strong> a serra <strong>sem</strong> pressa.', note: 'Meio (de), companhia (com), limite (até), modo/ausência (sem).' },
+          { text: 'O livro está <strong>sobre</strong> a mesa, mas o gato dorme <strong>sob</strong> ela.', note: 'Sobre = em cima de; sob = embaixo de.' }
+        ],
+        pitfall: '"<strong>A</strong> casa é linda" → "a" antes de substantivo feminino que aceita plural ("As casas") é <strong>Artigo</strong>. Já "Fui <strong>a</strong> pé" ou "Começou <strong>a</strong> chover" é <strong>Preposição</strong>!'
+      },
+      {
+        id: 'conjuncao',
+        num: '09',
+        name: 'Conjunção',
+        nickname: 'O Engate de Orações',
+        group: 'invariavel',
+        color: '#65A30D',
+        badgeBg: '#4D7C0F',
+        rgb: '101, 163, 13',
+        shape: 'bowtie',
+        shapeLabel: 'Conector Duplo',
+        mapPos: { x: 2155, y: 905 },
+        satPos: [
+          { x: 2515, y: 800, shape: 'parallelogram', title: 'Coordenativas (5 tipos)', text: 'e (soma), mas (oposição), ou (escolha), portanto (conclusão), pois (explicação)' },
+          { x: 2535, y: 910, shape: 'ticket', title: 'Subordinativas', text: 'porque (causa), se (condição), quando (tempo), embora (concessão)' },
+          { x: 2515, y: 1020, shape: 'leaf', title: 'Ponte vs Engate', text: 'Preposição liga PALAVRAS; Conjunção liga ORAÇÕES (com verbos)!' }
+        ],
+        meaning: 'Palavra invariável que une duas orações (ou termos de mesma função), estabelecendo relações de soma, contraste, escolha, causa, condição ou tempo.',
+        mnemonic: 'É o ENGATE DO TREM ligando dois vagões (duas frases com verbo)! Dica: "e, mas, ou, porque, se, quando, embora, portanto".',
+        examplesQuick: ['e', 'mas', 'ou', 'porque', 'embora', 'portanto', 'quando'],
+        subtypes: [
+          { name: 'Coordenativas (Ligam orações independentes)', desc: 'Aditivas, Adversativas, Alternativas, Conclusivas e Explicativas.', examples: ['e, nem', 'mas, porém, contudo', 'ou, ora...ora', 'logo, portanto', 'porque, pois'] },
+          { name: 'Subordinativas (Ligam oração dependente)', desc: 'Causais, Condicionais, Temporais, Concessivas, Finais e Integrantes.', examples: ['visto que (causa)', 'se, caso (condição)', 'quando, enquanto (tempo)', 'embora (concessão)'] }
+        ],
+        sentences: [
+          { text: 'Treinei bastante, <strong>mas</strong> fiquei cansado; <strong>portanto</strong>, descansei.', note: 'Adversativa (mas) + conclusiva (portanto) unindo três verbos.' },
+          { text: '<strong>Embora</strong> chovesse, saímos <strong>quando</strong> você ligou.', note: 'Concessiva (embora) + temporal (quando).' }
+        ],
+        pitfall: 'Não confunda <strong>MAS</strong> (conjunção = porém: "Quero ir, <strong>mas</strong> não posso") com <strong>MAIS</strong> (advérbio de intensidade / quantidade: "Quero <strong>mais</strong> tempo").'
+      },
+      {
+        id: 'interjeicao',
+        num: '10',
+        name: 'Interjeição',
+        nickname: 'O Grito da Emoção!',
+        group: 'invariavel',
+        color: '#EA580C',
+        badgeBg: '#C2410C',
+        rgb: '234, 88, 12',
+        shape: 'burst',
+        shapeLabel: 'Explosão de HQ',
+        mapPos: { x: 1950, y: 1215 },
+        satPos: [
+          { x: 2320, y: 1125, shape: 'cloudMini', title: 'Emoções & Reações', text: 'Uau! Oba! Ai! Ufa! Nossa! Caramba! Socorro!' },
+          { x: 2350, y: 1240, shape: 'ticket', title: 'Apelos & Sons', text: 'Psiu! Alô! Silêncio! Olá! Parabéns! Bravo!' },
+          { x: 2310, y: 1355, shape: 'octagonMini', title: 'Sinal Fiel: "!"', text: 'Vem quase sempre com ponto de exclamação e vale por uma frase!' }
+        ],
+        meaning: 'Palavra ou expressão invariável que traduz emoções súbitas, sensações, sentimentos, apelos ou saudações.',
+        mnemonic: 'Pense num BALÃO DE QUADRINHOS com "!" — sai espontâneo do coração: Oba!, Uau!, Ai!, Ufa!, Psiu!',
+        examplesQuick: ['Uau!', 'Oba!', 'Ai!', 'Ufa!', 'Psiu!', 'Socorro!'],
+        subtypes: [
+          { name: 'Alegria & Aprovação', desc: 'Expressam felicidade, entusiasmo e aplauso.', examples: ['Oba!', 'Viva!', 'Eba!', 'Bravo!', 'Parabéns!'] },
+          { name: 'Espanto & Dor', desc: 'Reações súbitas de surpresa, susto ou incômodo.', examples: ['Uau!', 'Nossa!', 'Caramba!', 'Ai!', 'Ui!'] },
+          { name: 'Alívio & Chamamento', desc: 'Expressam descanso ou pedem atenção.', examples: ['Ufa!', 'Ainda bem!', 'Psiu!', 'Ei!', 'Alô!', 'Socorro!'] },
+          { name: 'Locuções Interjetivas', desc: 'Mais de uma palavra formando uma exclamação.', examples: ['Meu Deus!', 'Cruz credo!', 'Puxa vida!', 'Quem me dera!'] }
+        ],
+        sentences: [
+          { text: '<strong>Uau!</strong> Nunca vi uma aurora tão colorida!', note: 'Espanto e admiração instantânea.' },
+          { text: '<strong>Ufa!</strong> Conseguimos terminar antes do sinal! <strong>Oba!</strong>', note: 'Alívio seguido de comemoração.' }
+        ],
+        pitfall: 'Quase qualquer palavra dita isoladamente com entonação exclamativa pode atuar como interjeição: "<strong>Silêncio!</strong>", "<strong>Cuidado!</strong>", "<strong>Fogo!</strong>".'
+      }
+    ];
+
+    // =========================================================================
+    // 2. X-RAY SENTENCES & QUIZ DATA
+    // =========================================================================
+    const XRAY_SENTENCES = [
+      {
+        id: 'todas10',
+        title: '🌟 Frase Mestra (TODAS as 10 classes juntas!)',
+        desc: 'Veja como cada peça cumpre um papel único na mesma frase:',
+        words: [
+          { w: 'Uau!', cls: 'interjeicao', why: 'Exprime admiração súbita com ponto de exclamação.' },
+          { w: 'Estes', cls: 'pronome', why: 'Pronome demonstrativo que acompanha e localiza "amigos".' },
+          { w: 'dois', cls: 'numeral', why: 'Numeral cardinal indicando a quantidade exata (2).' },
+          { w: 'amigos', cls: 'substantivo', why: 'Substantivo comum que nomeia os seres.' },
+          { w: 'brasileiros', cls: 'adjetivo', why: 'Adjetivo pátrio que caracteriza a origem dos amigos.' },
+          { w: 'correram', cls: 'verbo', why: 'Verbo de ação conjugado no pretérito.' },
+          { w: 'muito', cls: 'adverbio', why: 'Advérbio de intensidade modificando o outro advérbio "rápido" (invariável!).' },
+          { w: 'rápido', cls: 'adverbio', why: 'Advérbio de modo modificando o verbo "correram" (não varia!).' },
+          { w: 'até', cls: 'preposicao', why: 'Preposição essencial ligando "correram" a "a praça".' },
+          { w: 'a', cls: 'artigo', why: 'Artigo definido determinando o substantivo feminino "praça".' },
+          { w: 'praça', cls: 'substantivo', why: 'Substantivo comum que nomeia o lugar.' },
+          { w: 'e', cls: 'conjuncao', why: 'Conjunção coordenativa aditiva unindo as duas orações.' },
+          { w: 'eles', cls: 'pronome', why: 'Pronome pessoal reto que substitui "os dois amigos".' },
+          { w: 'venceram!', cls: 'verbo', why: 'Verbo de ação encerrando a segunda oração.' }
+        ]
+      },
+      {
+        id: 'camaleao_muito',
+        title: '🦎 Camaleão: "MUITO" e "RÁPIDO" (Variável x Invariável)',
+        desc: 'Compare como a mesma palavra muda de classe conforme quem ela acompanha:',
+        words: [
+          { w: 'Muitos', cls: 'pronome', why: 'Acompanha o substantivo "atletas" e foi pro plural → Pronome Indefinido!' },
+          { w: 'atletas', cls: 'substantivo', why: 'Nomeia os competidores.' },
+          { w: 'rápidos', cls: 'adjetivo', why: 'Caracteriza o substantivo "atletas" (variou para o plural!) → Adjetivo!' },
+          { w: 'treinam', cls: 'verbo', why: 'Verbo de ação no presente.' },
+          { w: 'muito', cls: 'adverbio', why: 'Modifica o verbo "treinam" e não vai pro plural → Advérbio de intensidade!' },
+          { w: 'cedo', cls: 'adverbio', why: 'Indica o tempo da ação → Advérbio de tempo.' },
+          { w: 'e', cls: 'conjuncao', why: 'Conjunção somando duas ações.' },
+          { w: 'chegam', cls: 'verbo', why: 'Verbo de ação.' },
+          { w: 'rápido', cls: 'adverbio', why: 'Modifica o verbo "chegam" (invariável = "eles chegam rápido") → Advérbio de modo!' }
+        ]
+      },
+      {
+        id: 'camaleao_a',
+        title: '🔎 Mistério do "A": Artigo, Pronome ou Preposição?',
+        desc: 'Três "A" idênticos na escrita, mas de classes totalmente diferentes:',
+        words: [
+          { w: 'A', cls: 'artigo', why: 'Vem antes do substantivo "menina" e varia (As meninas) → Artigo Definido!' },
+          { w: 'menina', cls: 'substantivo', why: 'Substantivo comum.' },
+          { w: 'começou', cls: 'verbo', why: 'Verbo de ação no passado.' },
+          { w: 'a', cls: 'preposicao', why: 'Liga o verbo "começou" ao infinitivo "ler" (não tem gênero!) → Preposição!' },
+          { w: 'ler', cls: 'verbo', why: 'Verbo no infinitivo.' },
+          { w: 'a', cls: 'artigo', why: 'Determina o substantivo "história" → Artigo Definido.' },
+          { w: 'história', cls: 'substantivo', why: 'Substantivo comum.' },
+          { w: 'e', cls: 'conjuncao', why: 'Conjunção aditiva.' },
+          { w: 'adorou', cls: 'verbo', why: 'Verbo.' },
+          { w: '-a!', cls: 'pronome', why: 'Ligado ao verbo "adorou", substitui "a história" → Pronome Pessoal Oblíquo!' }
+        ]
+      },
+      {
+        id: 'substantivacao',
+        title: '🪄 Magia da Substantivação ("O sim", "O verde")',
+        desc: 'Veja como o Artigo transforma qualquer palavra em Substantivo:',
+        words: [
+          { w: 'O', cls: 'artigo', why: 'Artigo definido que anuncia um substantivo.' },
+          { w: 'sim', cls: 'substantivo', why: 'Normalmente é advérbio, mas após o artigo "O" virou Substantivo!' },
+          { w: 'alegre', cls: 'adjetivo', why: 'Caracteriza "O sim".' },
+          { w: 'trouxe', cls: 'verbo', why: 'Verbo de ação no pretérito.' },
+          { w: 'um', cls: 'artigo', why: 'Artigo indefinido.' },
+          { w: 'sorriso', cls: 'substantivo', why: 'Substantivo comum.' },
+          { w: 'para', cls: 'preposicao', why: 'Preposição indicando destinatário.' },
+          { w: 'nós,', cls: 'pronome', why: 'Pronome pessoal.' },
+          { w: 'embora', cls: 'conjuncao', why: 'Conjunção concessiva.' },
+          { w: 'o', cls: 'artigo', why: 'Artigo definido.' },
+          { w: 'verde', cls: 'substantivo', why: 'Cor usada como nome da paisagem após "o" → Substantivo!' },
+          { w: 'brilhasse', cls: 'verbo', why: 'Verbo no subjuntivo.' },
+          { w: 'suavemente.', cls: 'adverbio', why: 'Advérbio de modo terminando em -mente.' }
+        ]
+      },
+      {
+        id: 'mas_mais',
+        title: '⚖️ Duelo Clássico: MAS x MAIS + Numeral',
+        desc: 'Nunca mais troque "mas" por "mais"!',
+        words: [
+          { w: 'Quero', cls: 'verbo', why: 'Verbo no presente do indicativo.' },
+          { w: 'mais', cls: 'pronome', why: 'Aqui acompanha o substantivo "tempo" indicando quantidade vaga → Pronome Indefinido (ou advérbio quando ligado a verbo/adjetivo)!' },
+          { w: 'tempo', cls: 'substantivo', why: 'Substantivo abstrato.' },
+          { w: 'com', cls: 'preposicao', why: 'Preposição essencial de companhia.' },
+          { w: 'a', cls: 'artigo', why: 'Artigo definido.' },
+          { w: 'primeira', cls: 'numeral', why: 'Numeral ordinal indicando posição (1ª).' },
+          { w: 'turma,', cls: 'substantivo', why: 'Substantivo coletivo.' },
+          { w: 'mas', cls: 'conjuncao', why: 'Equivale a "porém", liga ideias opostas → Conjunção Adversativa!' },
+          { w: 'já', cls: 'adverbio', why: 'Advérbio de tempo.' },
+          { w: 'anoiteceu!', cls: 'verbo', why: 'Verbo de fenômeno da natureza!' }
+        ]
+      },
+      {
+        id: 'chuva_emocao',
+        title: '⛈️ Tempestade & Emoções (Fenômeno + Alívio)',
+        desc: 'Explore verbos da natureza, locução e interjeição:',
+        words: [
+          { w: 'Ufa!', cls: 'interjeicao', why: 'Interjeição de alívio!' },
+          { w: 'Choveu', cls: 'verbo', why: 'Verbo impessoal de fenômeno da natureza.' },
+          { w: 'bastante', cls: 'adverbio', why: 'Modifica o verbo "choveu" (invariável!) → Advérbio de intensidade.' },
+          { w: 'durante', cls: 'preposicao', why: 'Preposição acidental indicando duração.' },
+          { w: 'três', cls: 'numeral', why: 'Numeral cardinal.' },
+          { w: 'horas', cls: 'substantivo', why: 'Substantivo comum.' },
+          { w: 'intensas,', cls: 'adjetivo', why: 'Adjetivo no plural caracterizando "horas".' },
+          { w: 'porém', cls: 'conjuncao', why: 'Conjunção coordenativa adversativa.' },
+          { w: 'nós', cls: 'pronome', why: 'Pronome pessoal do caso reto.' },
+          { w: 'permanecemos', cls: 'verbo', why: 'Verbo de estado (ligação).' },
+          { w: 'calmos', cls: 'adjetivo', why: 'Adjetivo indicando estado do sujeito "nós".' },
+          { w: 'aqui.', cls: 'adverbio', why: 'Advérbio de lugar.' }
+        ]
+      }
+    ];
+
+    const QUIZ_QUESTIONS = [
+      {
+        q: 'Qual mnemônico reúne TODAS as 6 classes VARIÁVEIS?',
+        options: [
+          'S-A-P-A-N-V (Substantivo, Adjetivo, Pronome, Artigo, Numeral, Verbo)',
+          'A-C-I-P (Advérbio, Conjunção, Interjeição, Preposição)',
+          'V-A-C-A-S (Verbo, Advérbio, Conjunção, Artigo, Substantivo)',
+          'P-R-O-N-O-M-E (Preposição, Radical, Oração, Nome...)'
+        ],
+        correct: 0,
+        cls: 'substantivo',
+        explain: 'As 6 variáveis são S-A-P-A-N-V (mudam de forma!). As 4 invariáveis formam A-C-I-P.'
+      },
+      {
+        q: 'Em "As meninas correram MUITO rápido ontem", a palavra MUITO é:',
+        options: ['Adjetivo', 'Pronome Indefinido', 'Advérbio', 'Numeral'],
+        correct: 2,
+        cls: 'adverbio',
+        explain: 'Aqui "muito" intensifica "rápido" e não vai para o plural ("muito rápido", nunca "muitos rápidos") → Advérbio de intensidade!'
+      },
+      {
+        q: 'Qual palavra abaixo funciona como "Engate de Trem", ligando duas ORAÇÕES?',
+        options: ['Preposição', 'Conjunção', 'Artigo', 'Interjeição'],
+        correct: 1,
+        cls: 'conjuncao',
+        explain: 'A Conjunção liga orações (ex: "Estudei, MAS fiquei nervoso"). Já a Preposição liga palavras dentro da mesma oração.'
+      },
+      {
+        q: 'Na frase "O CANTAR dos pássaros acalmou a manhã", a palavra CANTAR funciona como:',
+        options: ['Verbo', 'Advérbio', 'Substantivo', 'Adjetivo'],
+        correct: 2,
+        cls: 'substantivo',
+        explain: 'Apesar de terminar em -ar, o artigo "O" antes dela a transformou no nome da ação (substantivação) → Substantivo!'
+      },
+      {
+        q: 'Em "Eu A encontrei na biblioteca", qual é a classe gramatical de "A"?',
+        options: ['Artigo definido', 'Preposição essencial', 'Pronome pessoal oblíquo', 'Interjeição'],
+        correct: 2,
+        cls: 'pronome',
+        explain: '"A" está substituindo o nome de alguém ("encontrei ela/a amiga") junto ao verbo → Pronome pessoal oblíquo!'
+      },
+      {
+        q: 'Qual opção contém APENAS exemplos de Numeral?',
+        options: [
+          'vários, muitos, alguns',
+          'dobro, terceiro, metade, dúzia',
+          'este, aquele, meu',
+          'ontem, depressa, bastante'
+        ],
+        correct: 1,
+        cls: 'numeral',
+        explain: 'Dobro (multiplicativo), terceiro (ordinal), metade (fracionário) e dúzia (coletivo numérico) expressam números exatos!'
+      },
+      {
+        q: 'Na frase "Comprei um carro RÁPIDO", a palavra RÁPIDO é:',
+        options: ['Advérbio de modo', 'Adjetivo', 'Verbo', 'Substantivo'],
+        correct: 1,
+        cls: 'adjetivo',
+        explain: '"Rápido" caracteriza o substantivo "carro" (se fossem carros: "carros rápidos") → Adjetivo!'
+      },
+      {
+        q: 'Qual das palavras destacadas é uma PREPOSIÇÃO?',
+        options: [
+          'Quero MAIS café.',
+          'Saímos, MAS voltamos logo.',
+          'Café COM leite e pão SEM manteiga.',
+          'UFA! Chegamos a tempo!'
+        ],
+        correct: 2,
+        cls: 'preposicao',
+        explain: '"COM" e "SEM" ligam palavras criando relações de companhia e ausência → Preposições essenciais!'
+      },
+      {
+        q: 'Qual classe funciona como "Balão de Quadrinhos", expressando emoção súbita e geralmente usando "!"?',
+        options: ['Interjeição', 'Conjunção', 'Artigo', 'Numeral'],
+        correct: 0,
+        cls: 'interjeicao',
+        explain: 'Uau!, Oba!, Ai!, Ufa!, Psiu! são Interjeições: invariáveis e cheias de emoção!'
+      },
+      {
+        q: 'Em "AQUI choveu bastante, EMBORA fizesse calor", as palavras destacadas são, respectivamente:',
+        options: [
+          'Preposição e Advérbio',
+          'Advérbio e Conjunção',
+          'Adjetivo e Pronome',
+          'Conjunção e Interjeição'
+        ],
+        correct: 1,
+        cls: 'conjuncao',
+        explain: '"AQUI" indica lugar (Advérbio) e "EMBORA" liga duas orações indicando concessão (Conjunção subordinativa)!'
+      }
+    ];
+
+    // =========================================================================
+    // 3. CUSTOM SVG SHAPES & HAND-CRAFTED ILLUSTRATIONS ("DESENHOS")
+    // =========================================================================
+    function buildGearPath(w, h, teeth = 16) {
+      // Smooth rounded rectangle perimeter with subtle gear-tooth bumps around it
+      const cx = w / 2;
+      const cy = h / 2;
+      const rx = w / 2 - 14;
+      const ry = h / 2 - 14;
+      const pts = [];
+      const steps = teeth * 4;
+      for (let i = 0; i < steps; i++) {
+        const angle = (i / steps) * Math.PI * 2;
+        const wave = Math.sin(i * (Math.PI / 2)) > 0 ? 9 : 0;
+        // Superellipse (squircle) for generous inner area
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+        const exp = 0.38;
+        const bx = Math.sign(cosA) * Math.pow(Math.abs(cosA), exp) * (rx + wave);
+        const by = Math.sign(sinA) * Math.pow(Math.abs(sinA), exp) * (ry + wave);
+        pts.push(`${(cx + bx).toFixed(1)},${(cy + by).toFixed(1)}`);
+      }
+      return `M ${pts.join(' L ')} Z`;
+    }
+
+    function buildBurstPath(w, h, spikes = 22) {
+      const cx = w / 2;
+      const cy = h / 2;
+      const rx = w / 2 - 16;
+      const ry = h / 2 - 16;
+      const pts = [];
+      const steps = spikes * 2;
+      for (let i = 0; i < steps; i++) {
+        const angle = (i / steps) * Math.PI * 2;
+        const spike = i % 2 === 0 ? 12 : 0;
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+        const exp = 0.42;
+        const bx = Math.sign(cosA) * Math.pow(Math.abs(cosA), exp) * (rx + spike);
+        const by = Math.sign(sinA) * Math.pow(Math.abs(sinA), exp) * (ry + spike);
+        pts.push(`${(cx + bx).toFixed(1)},${(cy + by).toFixed(1)}`);
+      }
+      return `M ${pts.join(' L ')} Z`;
+    }
+
+    function getShapePath(shape, w, h) {
+      switch (shape) {
+        case 'shield':
+          return `M 14,14 Q ${w / 2},3 ${w - 14},14 L ${w - 14},${h - 32} C ${w - 14},${h - 14} ${w * 0.72},${h - 8} ${w / 2},${h - 2} C ${w * 0.28},${h - 8} 14,${h - 14} 14,${h - 32} Z`;
+        case 'ribbon':
+          return `M 18,14 L ${w - 28},14 L ${w - 6},${h / 2} L ${w - 28},${h - 14} L 18,${h - 14} Q 8,${h - 14} 8,${h - 26} L 8,26 Q 8,14 18,14 Z`;
+        case 'cloud':
+          return `M 40,26 Q ${w * 0.24},6 ${w * 0.38},20 Q ${w * 0.5},3 ${w * 0.62},20 Q ${w * 0.76},6 ${w - 40},26 Q ${w - 6},38 ${w - 14},${h * 0.35} Q ${w - 2},${h * 0.5} ${w - 14},${h * 0.65} Q ${w - 6},${h - 38} ${w - 40},${h - 24} Q ${w * 0.76},${h - 4} ${w * 0.62},${h - 18} Q ${w * 0.5},${h - 2} ${w * 0.38},${h - 18} Q ${w * 0.24},${h - 4} 40,${h - 24} Q 6,${h - 38} 14,${h * 0.65} Q 2,${h * 0.5} 14,${h * 0.35} Q 6,38 40,26 Z`;
+        case 'hexagon':
+          return `M 34,10 L ${w - 34},10 L ${w - 6},${h / 2} L ${w - 34},${h - 10} L 34,${h - 10} L 6,${h / 2} Z`;
+        case 'diamond':
+          return `M 44,10 L ${w - 44},10 L ${w - 8},58 L ${w - 8},${h - 58} L ${w - 44},${h - 10} L 44,${h - 10} L 8,${h - 58} L 8,58 Z`;
+        case 'gear':
+          return buildGearPath(w, h, 14);
+        case 'arrowPill':
+          return `M 16,20 Q 16,10 28,10 L ${w - 48},10 Q ${w - 32},10 ${w - 24},22 L ${w - 5},${h / 2} L ${w - 24},${h - 22} Q ${w - 32},${h - 10} ${w - 48},${h - 10} L 28,${h - 10} Q 16,${h - 10} 16,${h - 20} Q 28,${h / 2} 16,20 Z`;
+        case 'arch':
+          return `M 14,50 Q ${w / 2},-12 ${w - 14},50 L ${w - 14},${h - 18} Q ${w - 14},${h - 8} ${w - 26},${h - 8} L ${w * 0.66},${h - 8} Q ${w / 2},${h - 22} ${w * 0.34},${h - 8} L 26,${h - 8} Q 14,${h - 8} 14,${h - 18} Z`;
+        case 'bowtie':
+          return `M 16,22 Q 16,10 28,10 L ${w / 2 - 22},10 Q ${w / 2},30 ${w / 2 + 22},10 L ${w - 28},10 Q ${w - 16},10 ${w - 16},22 L ${w - 16},${h / 2 - 18} Q ${w + 2},${h / 2} ${w - 16},${h / 2 + 18} L ${w - 16},${h - 22} Q ${w - 16},${h - 10} ${w - 28},${h - 10} L ${w / 2 + 22},${h - 10} Q ${w / 2},${h - 30} ${w / 2 - 22},${h - 10} L 28,${h - 10} Q 16,${h - 10} 16,${h - 22} L 16,${h / 2 + 18} Q -2,${h / 2} 16,${h / 2 - 18} Z`;
+        case 'burst':
+          return buildBurstPath(w, h, 20);
+        // Mini satellite shapes
+        case 'pill':
+          return `M 24,5 L ${w - 24},5 Q ${w - 5},5 ${w - 5},${h / 2} Q ${w - 5},${h - 5} ${w - 24},${h - 5} L 24,${h - 5} Q 5,${h - 5} 5,${h / 2} Q 5,5 24,5 Z`;
+        case 'leaf':
+          return `M 28,6 L ${w - 12},6 Q ${w - 4},6 ${w - 4},16 L ${w - 4},${h - 28} Q ${w - 4},${h - 6} ${w - 28},${h - 6} L 12,${h - 6} Q 4,${h - 6} 4,${h - 16} L 4,28 Q 4,6 28,6 Z`;
+        case 'ticket':
+          return `M 14,6 L ${w - 14},6 A 10,10 0 0 0 ${w - 4},16 L ${w - 4},${h - 16} A 10,10 0 0 0 ${w - 14},${h - 6} L 14,${h - 6} A 10,10 0 0 0 4,${h - 16} L 4,16 A 10,10 0 0 0 14,6 Z`;
+        case 'parallelogram':
+          return `M 18,6 L ${w - 6},6 L ${w - 18},${h - 6} L 6,${h - 6} Z`;
+        case 'octagonMini':
+          return `M 18,5 L ${w - 18},5 L ${w - 5},18 L ${w - 5},${h - 18} L ${w - 18},${h - 5} L 18,${h - 5} L 5,${h - 18} L 5,18 Z`;
+        case 'cloudMini':
+          return `M 26,12 Q ${w * 0.35},2 ${w * 0.5},10 Q ${w * 0.65},2 ${w - 26},12 Q ${w - 4},18 ${w - 8},${h / 2} Q ${w - 4},${h - 18} ${w - 26},${h - 12} Q ${w * 0.65},${h - 2} ${w * 0.5},${h - 10} Q ${w * 0.35},${h - 2} 26,${h - 12} Q 4,${h - 18} 8,${h / 2} Q 4,18 26,12 Z`;
+        default:
+          return `M 18,8 L ${w - 18},8 Q ${w - 8},8 ${w - 8},18 L ${w - 8},${h - 18} Q ${w - 8},${h - 8} ${w - 18},${h - 8} L 18,${h - 8} Q 8,${h - 8} 8,${h - 18} L 8,18 Q 8,8 18,8 Z`;
+      }
+    }
+
+    function getShapeBgSVG(shape, w, h, color, rgb, strokeW = 2.6) {
+      const path = getShapePath(shape, w, h);
+      return `
+        <svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" class="absolute inset-0 pointer-events-none" style="overflow:visible;">
+          <path d="${path}" fill="var(--card)" stroke="none"/>
+          <path d="${path}" fill="rgba(${rgb}, 0.13)" stroke="${color}" stroke-width="${strokeW}" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    // Small icon badge showing the class's shape
+    function getShapeIconSVG(shape, color, size = 20) {
+      const p = getShapePath(shape, 40, 32);
+      return `<svg width="${size}" height="${Math.round(size * 0.8)}" viewBox="0 0 40 32" class="shrink-0"><path d="${p}" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
+    }
+
+    // Custom colorful drawings ("desenhos") for each grammatical class!
+    function getIllustrationSVG(id, size = 54) {
+      switch (id) {
+        case 'substantivo':
+          // Name tag + tree + heart + globe/book representing all named things
+          return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none">
+            <rect x="6" y="10" width="52" height="44" rx="10" fill="#DBEAFE" stroke="#2563EB" stroke-width="2.5"/>
+            <circle cx="21" cy="28" r="8" fill="#22C55E"/>
+            <rect x="19" y="34" width="4" height="10" rx="1" fill="#92400E"/>
+            <path d="M41 22C38.5 19 34 20.5 34 24.5C34 29 41 33 41 33C41 33 48 29 48 24.5C48 20.5 43.5 19 41 22Z" fill="#EF4444"/>
+            <rect x="31" y="38" width="20" height="8" rx="3" fill="#2563EB"/>
+            <circle cx="35" cy="42" r="1.5" fill="#FFF"/>
+            <path d="M39 42H48" stroke="#FFF" stroke-width="2" stroke-linecap="round"/>
+          </svg>`;
+        case 'artigo':
+          // Two spotlights: focused beam ("O") and soft beam ("UM")
+          return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none">
+            <path d="M14 14L26 20L10 52L4 44L14 14Z" fill="#A5F3FC" fill-opacity="0.85"/>
+            <rect x="10" y="8" width="16" height="10" rx="3" transform="rotate(20 10 8)" fill="#0891B2"/>
+            <circle cx="17" cy="47" r="6" fill="#FACC15" stroke="#0E7490" stroke-width="2"/>
+            <path d="M40 16L54 16L58 50H36L40 16Z" fill="#CFFAFE" stroke="#0891B2" stroke-width="2" stroke-dasharray="3 3"/>
+            <rect x="38" y="10" width="18" height="8" rx="4" fill="#0E7490"/>
+            <circle cx="47" cy="41" r="4.5" fill="#38BDF8" stroke="#0E7490" stroke-width="1.8"/>
+          </svg>`;
+        case 'adjetivo':
+          // Artist palette & paintbrush painting colors
+          return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none">
+            <path d="M32 10C18 10 8 20 8 33C8 46 18 54 31 54C36 54 39 50 38 46C37 42 40 40 44 40H48C53 40 56 36 56 31C56 18 45 10 32 10Z" fill="#FCE7F3" stroke="#DB2777" stroke-width="2.5"/>
+            <circle cx="20" cy="26" r="4.2" fill="#EF4444"/>
+            <circle cx="31" cy="20" r="4.2" fill="#F59E0B"/>
+            <circle cx="43" cy="24" r="4.2" fill="#10B981"/>
+            <circle cx="20" cy="39" r="4.2" fill="#3B82F6"/>
+            <path d="M40 48L56 14" stroke="#9D174D" stroke-width="4" stroke-linecap="round"/>
+            <path d="M37 51C39 46 43 47 42 52C41 55 36 54 37 51Z" fill="#EC4899"/>
+          </svg>`;
+        case 'numeral':
+          // Podium 1st 2nd 3rd + fraction circle
+          return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none">
+            <rect x="8" y="34" width="14" height="20" rx="2" fill="#FDE68A" stroke="#D97706" stroke-width="2"/>
+            <rect x="24" y="24" width="16" height="30" rx="2" fill="#F59E0B" stroke="#B45309" stroke-width="2"/>
+            <rect x="42" y="39" width="14" height="15" rx="2" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
+            <text x="32" y="42" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="bold">1º</text>
+            <text x="15" y="47" text-anchor="middle" fill="#92400E" font-size="10" font-weight="bold">2º</text>
+            <text x="49" y="50" text-anchor="middle" fill="#92400E" font-size="10" font-weight="bold">3º</text>
+            <circle cx="48" cy="16" r="9" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
+            <path d="M48 16V7A9 9 0 0 1 57 16Z" fill="#D97706"/>
+          </svg>`;
+        case 'pronome':
+          // Theater mirror / swap mask (stunt double)
+          return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none">
+            <circle cx="22" cy="24" r="9" fill="#DDD6FE" stroke="#7C3AED" stroke-width="2.2"/>
+            <path d="M10 46C10 38 34 38 34 46" fill="#C4B5FD" stroke="#7C3AED" stroke-width="2.2" stroke-linecap="round"/>
+            <rect x="34" y="16" width="22" height="30" rx="6" fill="#EDE9FE" stroke="#6D28D9" stroke-width="2.2"/>
+            <circle cx="45" cy="27" r="5" fill="#7C3AED"/>
+            <path d="M38 40C38 35 52 35 52 40" stroke="#7C3AED" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M29 14C34 10 39 10 43 13" stroke="#7C3AED" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M41 9L44 13L39 14" stroke="#7C3AED" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`;
+        case 'verbo':
+          // Moving gear + lightning bolt + raindrop (action, state, nature)
+          return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none">
+            <circle cx="26" cy="34" r="14" fill="#FFE4E6" stroke="#E11D48" stroke-width="3" stroke-dasharray="6 3"/>
+            <circle cx="26" cy="34" r="6" fill="#E11D48"/>
+            <path d="M45 8L35 28H44L38 48L54 23H44L45 8Z" fill="#FACC15" stroke="#BE123C" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M14 14C14 11 18 8 18 8C18 8 22 11 22 14C22 16.5 20.2 18 18 18C15.8 18 14 16.5 14 14Z" fill="#38BDF8" stroke="#0284C7" stroke-width="1.5"/>
+          </svg>`;
+        case 'adverbio':
+          // Clock (tempo) + Map pin (lugar) + Shaker (tempero)
+          return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none">
+            <circle cx="22" cy="36" r="14" fill="#D1FAE5" stroke="#059669" stroke-width="2.5"/>
+            <path d="M22 27V36L28 40" stroke="#047857" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M46 12C40.5 12 36 16.5 36 22C36 29.5 46 39 46 39C46 39 56 29.5 56 22C56 16.5 51.5 12 46 12Z" fill="#34D399" stroke="#047857" stroke-width="2.2"/>
+            <circle cx="46" cy="22" r="3.5" fill="#FFFFFF"/>
+            <circle cx="46" cy="48" r="2" fill="#059669"/>
+            <circle cx="52" cy="51" r="1.5" fill="#10B981"/>
+            <circle cx="41" cy="52" r="1.5" fill="#10B981"/>
+          </svg>`;
+        case 'preposicao':
+          // Bridge connecting two islands over water
+          return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none">
+            <rect x="6" y="34" width="14" height="18" rx="3" fill="#C7D2FE" stroke="#4F46E5" stroke-width="2.2"/>
+            <rect x="44" y="34" width="14" height="18" rx="3" fill="#C7D2FE" stroke="#4F46E5" stroke-width="2.2"/>
+            <path d="M10 34C18 14 46 14 54 34" stroke="#4F46E5" stroke-width="4" stroke-linecap="round"/>
+            <path d="M22 25V34M32 20V34M42 25V34" stroke="#6366F1" stroke-width="2" stroke-linecap="round"/>
+            <path d="M20 48Q26 44 32 48T44 48" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>`;
+        case 'conjuncao':
+          // Two colorful train cars coupled together
+          return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none">
+            <rect x="4" y="20" width="22" height="20" rx="5" fill="#ECFCCB" stroke="#65A30D" stroke-width="2.5"/>
+            <rect x="38" y="20" width="22" height="20" rx="5" fill="#D9F99D" stroke="#4D7C0F" stroke-width="2.5"/>
+            <path d="M26 30H38" stroke="#65A30D" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="32" cy="30" r="4" fill="#FACC15" stroke="#4D7C0F" stroke-width="2"/>
+            <circle cx="11" cy="44" r="4" fill="#4D7C0F"/>
+            <circle cx="20" cy="44" r="4" fill="#4D7C0F"/>
+            <circle cx="44" cy="44" r="4" fill="#4D7C0F"/>
+            <circle cx="53" cy="44" r="4" fill="#4D7C0F"/>
+            <path d="M10 26H20M44 26H54" stroke="#65A30D" stroke-width="2" stroke-linecap="round"/>
+          </svg>`;
+        case 'interjeicao':
+          // Comic burst with big exclamation mark + stars
+          return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none">
+            <path d="M32 6L38 17L50 11L46 23L58 28L47 36L53 48L40 46L35 58L28 47L15 52L18 39L7 33L18 25L13 13L25 16L32 6Z" fill="#FFEDD5" stroke="#EA580C" stroke-width="2.5" stroke-linejoin="round"/>
+            <rect x="29.5" y="18" width="5" height="17" rx="2.5" fill="#EA580C"/>
+            <circle cx="32" cy="42" r="3" fill="#C2410C"/>
+          </svg>`;
+        default:
+          return '';
+      }
+    }
+
+    // =========================================================================
+    // 4. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      activeTab: 'mindmap',
+      filterGroup: 'all',
+      cardFilter: 'all',
+      searchQuery: '',
+      expandedIds: new Set(),
+      masteredIds: new Set(),
+      panX: 0,
+      panY: 0,
+      scale: 0.72,
+      selectedXraySentence: XRAY_SENTENCES[0].id,
+      selectedWordIdx: 0,
+      blindXray: false,
+      studyMode: 'flashcards',
+      fcIndex: 0,
+      fcFlipped: false,
+      quizIndex: 0,
+      quizScore: 0,
+      quizAnswered: null,
+      modalId: null
+    };
+
+    try {
+      const saved = localStorage.getItem('pt_classes_mastered_v1');
+      if (saved) JSON.parse(saved).forEach(id => state.masteredIds.add(id));
+    } catch (_) {}
+
+    function saveMastered() {
+      try {
+        localStorage.setItem('pt_classes_mastered_v1', JSON.stringify([...state.masteredIds]));
+      } catch (_) {}
+      document.getElementById('mastery-count').textContent = state.masteredIds.size;
+    }
+
+    function getClassById(id) {
+      return CLASSES.find(c => c.id === id);
+    }
+
+    // =========================================================================
+    // 5. RENDERING — MIND MAP (BRANCHES + SHAPED NODES + SATELLITES)
+    // =========================================================================
+    const CENTER = { x: 1400, y: 740 };
+    const HUB_VAR = { x: 1130, y: 740 };
+    const HUB_INV = { x: 1670, y: 740 };
+
+    function bezierCurve(x1, y1, x2, y2, curveBias = 0.45) {
+      const dx = x2 - x1;
+      const cx1 = x1 + dx * curveBias;
+      const cy1 = y1;
+      const cx2 = x2 - dx * curveBias;
+      const cy2 = y2;
+      return `M ${x1},${y1} C ${cx1},${cy1} ${cx2},${cy2} ${x2},${y2}`;
+    }
+
+    function matchesSearch(cls, q) {
+      if (!q) return true;
+      const s = q.toLowerCase();
+      return (
+        cls.name.toLowerCase().includes(s) ||
+        cls.nickname.toLowerCase().includes(s) ||
+        cls.meaning.toLowerCase().includes(s) ||
+        cls.mnemonic.toLowerCase().includes(s) ||
+        cls.examplesQuick.some(e => e.toLowerCase().includes(s)) ||
+        cls.subtypes.some(st => st.name.toLowerCase().includes(s) || st.examples.some(ex => ex.toLowerCase().includes(s)))
+      );
+    }
+
+    function renderMindMap() {
+      const branchesLayer = document.getElementById('branches-layer');
+      const nodesLayer = document.getElementById('nodes-layer');
+      const q = state.searchQuery.trim();
+
+      let branchSVG = '';
+      let nodesHTML = '';
+
+      // 1) Center to Hubs thick organic branches
+      branchSVG += `<path d="${bezierCurve(CENTER.x, CENTER.y, HUB_VAR.x, HUB_VAR.y, 0.5)}" stroke="#2563EB" stroke-width="9" stroke-linecap="round" fill="none" stroke-opacity="0.72" class="branch-path"/>`;
+      branchSVG += `<path d="${bezierCurve(CENTER.x, CENTER.y, HUB_INV.x, HUB_INV.y, 0.5)}" stroke="#059669" stroke-width="9" stroke-linecap="round" fill="none" stroke-opacity="0.72" class="branch-path"/>`;
+
+      // 2) Branches from Hubs to each of the 10 classes + satellites
+      CLASSES.forEach(cls => {
+        const hub = cls.group === 'variavel' ? HUB_VAR : HUB_INV;
+        const groupMatch = state.filterGroup === 'all' || state.filterGroup === cls.group;
+        const searchMatch = matchesSearch(cls, q);
+        const active = groupMatch && searchMatch;
+        const opacity = active ? '0.82' : '0.16';
+
+        branchSVG += `<path d="${bezierCurve(hub.x, hub.y, cls.mapPos.x, cls.mapPos.y, 0.48)}" stroke="${cls.color}" stroke-width="5.5" stroke-linecap="round" fill="none" stroke-opacity="${opacity}" class="branch-path"/>`;
+
+        // Expanded Level-3 Satellite twigs
+        if (state.expandedIds.has(cls.id) && active) {
+          cls.satPos.forEach((sat, idx) => {
+            branchSVG += `<path d="${bezierCurve(cls.mapPos.x, cls.mapPos.y, sat.x, sat.y, 0.42)}" stroke="${cls.color}" stroke-width="2.8" stroke-dasharray="6 4" stroke-linecap="round" fill="none" stroke-opacity="0.85" class="branch-path"/>`;
+            nodesHTML += `
+              <div class="mind-node cursor-pointer hover:scale-[1.03]" style="left:${sat.x}px; top:${sat.y}px; width:212px; height:92px;" onclick="openModal('${cls.id}')">
+                ${getShapeBgSVG(sat.shape, 212, 92, cls.color, cls.rgb, 2)}
+                <div class="class-card-inner px-5 py-2.5 text-left">
+                  <div class="text-xs font-bold truncate" style="color:${cls.color}">${sat.title}</div>
+                  <div class="text-xs text-[var(--foreground)] leading-snug line-clamp-3">${sat.text}</div>
+                </div>
+              </div>
+            `;
+          });
+        }
+
+        // Main Class Node (304 x 226)
+        const isExpanded = state.expandedIds.has(cls.id);
+        const isMastered = state.masteredIds.has(cls.id);
+        const dimClass = active ? (q ? 'is-highlighted' : '') : 'is-dimmed';
+        const examplesHTML = cls.examplesQuick.slice(0, 4).map((ex, i) => {
+          const rad = i % 2 === 0 ? 'rounded-full' : 'rounded-md';
+          return `<span class="px-2 py-0.5 text-xs font-semibold ${rad} border" style="background:rgba(${cls.rgb},0.14); border-color:rgba(${cls.rgb},0.4); color:var(--foreground)">${ex}</span>`;
+        }).join('');
+
+        nodesHTML += `
+          <div class="mind-node ${dimClass}" style="left:${cls.mapPos.x}px; top:${cls.mapPos.y}px; width:304px; height:226px;">
+            ${getShapeBgSVG(cls.shape, 304, 226, cls.color, cls.rgb, 2.8)}
+            <div class="class-card-inner px-6 py-4 cursor-pointer" onclick="openModal('${cls.id}')">
+              <!-- Top row: number, title, illustration -->
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-full text-xs font-bold text-white" style="background:${cls.badgeBg}">${cls.num}</span>
+                    <span class="text-xs font-semibold px-1.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]">
+                      ${cls.group === 'variavel' ? 'Variável' : 'Invariável'}
+                    </span>
+                    ${isMastered ? '<span class="text-xs font-bold text-[var(--success)]" title="Memorizada">✓</span>' : ''}
+                  </div>
+                  <h3 class="text-base font-extrabold tracking-tight mt-1 leading-tight">${cls.name}</h3>
+                  <div class="text-xs font-semibold truncate" style="color:${cls.color}">${cls.nickname}</div>
+                </div>
+                <div class="shrink-0 -mt-0.5">${getIllustrationSVG(cls.id, 52)}</div>
+              </div>
+
+              <!-- Meaning -->
+              <p class="text-xs text-[var(--foreground)] leading-snug line-clamp-2 my-1">
+                ${cls.meaning}
+              </p>
+
+              <!-- Diverse examples chips -->
+              <div class="flex flex-wrap gap-1 my-1">
+                ${examplesHTML}
+              </div>
+
+              <!-- Actions row -->
+              <div class="flex items-center justify-between gap-1.5 pt-1 border-t border-[var(--border)]/60">
+                <button type="button" onclick="event.stopPropagation(); toggleExpand('${cls.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors" style="background:rgba(${cls.rgb},0.12); border-color:rgba(${cls.rgb},0.35); color:var(--foreground)">
+                  ${isExpanded ? '− Recolher' : '+ Subtipos'}
+                </button>
+                <span class="text-xs font-bold flex items-center gap-1" style="color:${cls.color}">
+                  Dossiê →
+                </span>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+
+      // 3) Center Hub Node (Mandala Sunburst Circle)
+      nodesHTML += `
+        <div class="mind-node" style="left:${CENTER.x}px; top:${CENTER.y}px; width:246px; height:246px;">
+          <div class="w-full h-full rounded-full bg-[var(--card)] border-4 border-[var(--primary)] shadow-2xl flex flex-col items-center justify-center text-center p-4 center-pulse relative">
+            <svg width="68" height="68" viewBox="0 0 64 64" fill="none" class="mb-1">
+              <circle cx="32" cy="32" r="24" fill="#EFF6FF" stroke="#2563EB" stroke-width="2.5"/>
+              <path d="M18 24C22 21 28 21 32 24C36 21 42 21 46 24V42C42 39 36 39 32 42C28 39 22 39 18 42V24Z" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M32 24V42" stroke="#1D4ED8" stroke-width="2"/>
+              <circle cx="16" cy="14" r="3" fill="#DB2777"/>
+              <circle cx="32" cy="9" r="3" fill="#D97706"/>
+              <circle cx="48" cy="14" r="3" fill="#059669"/>
+              <circle cx="54" cy="32" r="3" fill="#EA580C"/>
+              <circle cx="10" cy="32" r="3" fill="#7C3AED"/>
+            </svg>
+            <div class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">Morfologia</div>
+            <div class="text-base font-extrabold leading-tight">10 Classes Gramaticais</div>
+            <div class="text-xs text-[var(--muted-foreground)] mt-1">6 Variáveis • 4 Invariáveis</div>
+          </div>
+        </div>
+      `;
+
+      // 4) Group Hubs (Variáveis & Invariáveis)
+      const varDim = state.filterGroup === 'invariavel' ? 'is-dimmed' : '';
+      const invDim = state.filterGroup === 'variavel' ? 'is-dimmed' : '';
+
+      nodesHTML += `
+        <div class="mind-node ${varDim} cursor-pointer" style="left:${HUB_VAR.x}px; top:${HUB_VAR.y}px; width:196px; height:104px;" onclick="setGroupFilter('${state.filterGroup === 'variavel' ? 'all' : 'variavel'}')">
+          ${getShapeBgSVG('cloudMini', 196, 104, '#2563EB', '37, 99, 235', 2.8)}
+          <div class="class-card-inner p-3 items-center justify-center text-center">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-600 text-white">6 VARIÁVEIS</span>
+            <div class="text-xs font-bold mt-1">S-A-P-A-N-V</div>
+            <div class="text-xs text-[var(--muted-foreground)]">Mudam de forma!</div>
+          </div>
+        </div>
+      `;
+
+      nodesHTML += `
+        <div class="mind-node ${invDim} cursor-pointer" style="left:${HUB_INV.x}px; top:${HUB_INV.y}px; width:196px; height:104px;" onclick="setGroupFilter('${state.filterGroup === 'invariavel' ? 'all' : 'invariavel'}')">
+          ${getShapeBgSVG('octagonMini', 196, 104, '#059669', '5, 150, 105', 2.8)}
+          <div class="class-card-inner p-3 items-center justify-center text-center">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-600 text-white">4 INVARIÁVEIS</span>
+            <div class="text-xs font-bold mt-1">A-C-I-P</div>
+            <div class="text-xs text-[var(--muted-foreground)]">Nunca mudam!</div>
+          </div>
+        </div>
+      `;
+
+      branchesLayer.innerHTML = branchSVG;
+      nodesLayer.innerHTML = nodesHTML;
+
+      // Update expand/collapse button text
+      const expandBtn = document.getElementById('toggle-all-sub');
+      expandBtn.textContent = state.expandedIds.size === CLASSES.length ? '🌿 Recolher Sub-ramos' : '✨ Expandir Sub-ramos';
+    }
+
+    // =========================================================================
+    // 6. PAN & ZOOM ENGINE FOR MIND MAP
+    // =========================================================================
+    const viewport = document.getElementById('map-viewport');
+    const world = document.getElementById('map-world');
+    let isDragging = false;
+    let dragMoved = false;
+    let startX = 0, startY = 0, startPanX = 0, startPanY = 0;
+
+    function applyTransform() {
+      world.style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${state.scale})`;
+      document.getElementById('zoom-label').textContent = `${Math.round(state.scale * 100)}%`;
+    }
+
+    function fitToView() {
+      const rect = viewport.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const expanded = state.expandedIds.size > 0;
+      const boundsW = expanded ? 2640 : 2020;
+      const boundsH = expanded ? 1550 : 1340;
+      const pad = rect.width < 640 ? 12 : 24;
+      const scaleX = (rect.width - pad * 2) / boundsW;
+      const scaleY = (rect.height - pad * 2) / boundsH;
+      state.scale = Math.max(0.11, Math.min(1.08, Math.min(scaleX, scaleY)));
+      // Center around midpoint of occupied area, giving extra clearance above bottom controls
+      const focusX = expanded ? 1350 : 1330;
+      const focusY = expanded ? 775 : 765;
+      state.panX = rect.width / 2 - focusX * state.scale;
+      state.panY = rect.height / 2 - focusY * state.scale;
+      applyTransform();
+    }
+
+    function zoomAt(factor, clientX, clientY) {
+      const rect = viewport.getBoundingClientRect();
+      const vx = clientX !== undefined ? clientX - rect.left : rect.width / 2;
+      const vy = clientY !== undefined ? clientY - rect.top : rect.height / 2;
+      const wx = (vx - state.panX) / state.scale;
+      const wy = (vy - state.panY) / state.scale;
+      const nextScale = Math.max(0.11, Math.min(1.75, state.scale * factor));
+      state.scale = nextScale;
+      state.panX = vx - wx * state.scale;
+      state.panY = vy - wy * state.scale;
+      applyTransform();
+    }
+
+    viewport.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button') || e.target.closest('input')) return;
+      isDragging = true;
+      dragMoved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      startPanX = state.panX;
+      startPanY = state.panY;
+      viewport.classList.add('is-dragging');
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (Math.hypot(dx, dy) > 6) dragMoved = true;
+      state.panX = startPanX + dx;
+      state.panY = startPanY + dy;
+      applyTransform();
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (!isDragging) return;
+      isDragging = false;
+      viewport.classList.remove('is-dragging');
+      // Prevent accidental clicks after dragging
+      if (dragMoved) {
+        setTimeout(() => { dragMoved = false; }, 50);
+      }
+    });
+
+    viewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.1 : 0.9;
+      zoomAt(factor, e.clientX, e.clientY);
+    }, { passive: false });
+
+    document.getElementById('zoom-in').addEventListener('click', () => zoomAt(1.2));
+    document.getElementById('zoom-out').addEventListener('click', () => zoomAt(0.83));
+    document.getElementById('zoom-fit').addEventListener('click', fitToView);
+
+    function toggleExpand(id) {
+      if (dragMoved) return;
+      if (state.expandedIds.has(id)) {
+        state.expandedIds.delete(id);
+      } else {
+        state.expandedIds.add(id);
+      }
+      renderMindMap();
+    }
+
+    document.getElementById('toggle-all-sub').addEventListener('click', () => {
+      if (state.expandedIds.size === CLASSES.length) {
+        state.expandedIds.clear();
+      } else {
+        CLASSES.forEach(c => state.expandedIds.add(c.id));
+      }
+      renderMindMap();
+      fitToView();
+    });
+
+    function setGroupFilter(group) {
+      if (dragMoved) return;
+      state.filterGroup = group;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        const active = btn.dataset.filter === group;
+        btn.className = `filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+          active
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--card)]'
+        }`;
+      });
+      renderMindMap();
+    }
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => setGroupFilter(btn.dataset.filter));
+    });
+
+    document.getElementById('map-search').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderMindMap();
+    });
+
+    // =========================================================================
+    // 7. VIEW 2 — VISUAL SHAPES & CARDS GRID
+    // =========================================================================
+    function renderCardsGrid() {
+      const grid = document.getElementById('cards-grid');
+      const filtered = CLASSES.filter(c => state.cardFilter === 'all' || c.group === state.cardFilter);
+
+      grid.innerHTML = filtered.map(cls => {
+        const mastered = state.masteredIds.has(cls.id);
+        return `
+          <article onclick="openModal('${cls.id}')" class="relative p-5 rounded-3xl border-2 cursor-pointer transition-transform hover:-translate-y-1 flex flex-col justify-between gap-3" style="background:linear-gradient(145deg, rgba(${cls.rgb}, 0.14), rgba(${cls.rgb}, 0.04)), var(--card); border-color:${cls.color}">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-bold text-white" style="background:${cls.badgeBg}">${cls.num}</span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border border-[var(--border)] bg-[var(--background)]">
+                    ${getShapeIconSVG(cls.shape, cls.color, 18)}
+                    <span>${cls.shapeLabel}</span>
+                  </span>
+                  ${mastered ? '<span class="text-xs font-bold text-[var(--success)]">✓ Memorizada</span>' : ''}
+                </div>
+                <h3 class="text-lg font-extrabold mt-2">${cls.name}</h3>
+                <p class="text-xs font-semibold" style="color:${cls.color}">${cls.nickname} • ${cls.group === 'variavel' ? 'Variável' : 'Invariável'}</p>
+              </div>
+              <div class="shrink-0">${getIllustrationSVG(cls.id, 62)}</div>
+            </div>
+
+            <p class="text-xs sm:text-sm leading-relaxed text-[var(--foreground)]">${cls.meaning}</p>
+
+            <div class="p-2.5 rounded-xl border text-xs leading-snug" style="background:rgba(${cls.rgb},0.1); border-color:rgba(${cls.rgb},0.3)">
+              <strong>💡 Macete:</strong> ${cls.mnemonic}
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="text-xs font-bold text-[var(--muted-foreground)] uppercase tracking-wider">Exemplos</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${cls.examplesQuick.map((ex, i) => `
+                  <span class="px-2.5 py-1 text-xs font-semibold ${i % 2 === 0 ? 'rounded-full' : 'rounded-lg'} border" style="background:var(--background); border-color:${cls.color}">${ex}</span>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-[var(--border)] flex items-center justify-between text-xs font-bold" style="color:${cls.color}">
+              <span>${cls.subtypes.length} classificações &amp; frases</span>
+              <span>Abrir Dossiê →</span>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.card-filter-btn').forEach(btn => {
+        const active = btn.dataset.cardFilter === state.cardFilter;
+        btn.className = `card-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+          active
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]'
+        }`;
+      });
+    }
+
+    document.querySelectorAll('.card-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.cardFilter = btn.dataset.cardFilter;
+        renderCardsGrid();
+      });
+    });
+
+    // =========================================================================
+    // 8. VIEW 3 — SENTENCE X-RAY
+    // =========================================================================
+    function renderXray() {
+      const selEl = document.getElementById('xray-selector');
+      const boxEl = document.getElementById('xray-sentence-box');
+      const inspEl = document.getElementById('xray-inspector');
+      const legEl = document.getElementById('xray-legend');
+
+      const current = XRAY_SENTENCES.find(s => s.id === state.selectedXraySentence) || XRAY_SENTENCES[0];
+      if (state.selectedWordIdx >= current.words.length) state.selectedWordIdx = 0;
+
+      selEl.innerHTML = XRAY_SENTENCES.map(s => {
+        const active = s.id === current.id;
+        return `<button onclick="selectXraySentence('${s.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+          active
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--card)]'
+        }">${s.title}</button>`;
+      }).join('');
+
+      boxEl.innerHTML = `
+        <div class="w-full text-xs text-[var(--muted-foreground)] mb-1">${current.desc}</div>
+        <div class="w-full flex flex-wrap items-end gap-x-2.5 gap-y-3">
+          ${current.words.map((item, idx) => {
+            const cls = getClassById(item.cls);
+            const isSelected = idx === state.selectedWordIdx;
+            const hideLabel = state.blindXray && !isSelected;
+            const borderCol = hideLabel ? 'var(--border)' : cls.color;
+            const bgStyle = hideLabel ? 'var(--card)' : `rgba(${cls.rgb}, ${isSelected ? '0.26' : '0.13'})`;
+            return `
+              <button onclick="selectXrayWord(${idx})" class="group flex flex-col items-center gap-1 px-3 py-2 rounded-2xl border-2 transition-all ${isSelected ? 'scale-105 shadow-md' : 'hover:scale-[1.02]'}" style="background:${bgStyle}; border-color:${borderCol}">
+                <span class="text-sm sm:text-base font-extrabold">${item.w}</span>
+                <span class="text-xs font-bold px-2 py-0.5 rounded-full ${hideLabel ? 'bg-[var(--background)] text-[var(--muted-foreground)]' : 'text-white'}" style="${hideLabel ? '' : `background:${cls.badgeBg}`}">
+                  ${hideLabel ? '?' : cls.name}
+                </span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      const activeWord = current.words[state.selectedWordIdx];
+      const cls = getClassById(activeWord.cls);
+      inspEl.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-start gap-3">
+            <div class="shrink-0">${getIllustrationSVG(cls.id, 56)}</div>
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-base font-extrabold">"${activeWord.w}"</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold text-white" style="background:${cls.badgeBg}">${cls.name}</span>
+                <span class="inline-flex items-center gap-1 text-xs font-semibold text-[var(--muted-foreground)]">
+                  ${getShapeIconSVG(cls.shape, cls.color, 16)} ${cls.group === 'variavel' ? 'Variável' : 'Invariável'}
+                </span>
+              </div>
+              <p class="text-xs sm:text-sm font-semibold text-[var(--foreground)]">${activeWord.why}</p>
+              <p class="text-xs text-[var(--muted-foreground)]"><strong>Significado geral:</strong> ${cls.meaning}</p>
+            </div>
+          </div>
+          <button onclick="openModal('${cls.id}')" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold text-white self-start sm:self-center" style="background:${cls.badgeBg}">
+            Ver ${cls.name} no Dossiê →
+          </button>
+        </div>
+      `;
+
+      legEl.innerHTML = CLASSES.map(c => `
+        <button onclick="openModal('${c.id}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-transform hover:scale-105" style="background:rgba(${c.rgb},0.12); border-color:${c.color}">
+          ${getShapeIconSVG(c.shape, c.color, 16)}
+          <span>${c.name}</span>
+        </button>
+      `).join('');
+    }
+
+    function selectXraySentence(id) {
+      state.selectedXraySentence = id;
+      state.selectedWordIdx = 0;
+      renderXray();
+    }
+
+    function selectXrayWord(idx) {
+      state.selectedWordIdx = idx;
+      renderXray();
+    }
+
+    document.getElementById('xray-blind-toggle').addEventListener('change', (e) => {
+      state.blindXray = e.target.checked;
+      renderXray();
+    });
+
+    // =========================================================================
+    // 9. VIEW 4 — FLASHCARDS & QUIZ
+    // =========================================================================
+    function renderStudy() {
+      document.querySelectorAll('.study-mode-btn').forEach(btn => {
+        const active = btn.dataset.studyMode === state.studyMode;
+        btn.className = `study-mode-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all ${
+          active
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]'
+        }`;
+      });
+
+      document.getElementById('study-flashcards').classList.toggle('hidden', state.studyMode !== 'flashcards');
+      document.getElementById('study-quiz').classList.toggle('hidden', state.studyMode !== 'quiz');
+
+      if (state.studyMode === 'flashcards') renderFlashcard();
+      else renderQuiz();
+    }
+
+    function renderFlashcard() {
+      const cls = CLASSES[state.fcIndex];
+      const fcEl = document.getElementById('flashcard-el');
+      const front = document.getElementById('fc-front');
+      const back = document.getElementById('fc-back');
+      const mastered = state.masteredIds.has(cls.id);
+
+      document.getElementById('fc-progress').textContent = `Carta ${state.fcIndex + 1} de ${CLASSES.length} • ${cls.group === 'variavel' ? 'Variável' : 'Invariável'}`;
+      fcEl.classList.toggle('is-flipped', state.fcFlipped);
+
+      front.style.borderColor = cls.color;
+      front.style.background = `linear-gradient(155deg, rgba(${cls.rgb}, 0.16), rgba(${cls.rgb}, 0.04)), var(--card)`;
+      front.innerHTML = `
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold text-white" style="background:${cls.badgeBg}">Desafio #${cls.num}</span>
+          <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--border)] bg-[var(--background)]">
+            ${getShapeIconSVG(cls.shape, cls.color, 18)} ${cls.shapeLabel}
+          </span>
+        </div>
+        ${getIllustrationSVG(cls.id, 86)}
+        <div class="max-w-lg space-y-2">
+          <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Qual classe gramatical é esta?</div>
+          <p class="text-sm sm:text-base font-bold leading-snug">"${cls.meaning}"</p>
+        </div>
+        <div class="flex flex-wrap justify-center gap-1.5 mt-1">
+          ${cls.examplesQuick.map(e => `<span class="px-2.5 py-1 rounded-full text-xs font-semibold border bg-[var(--background)]" style="border-color:${cls.color}">${e}</span>`).join('')}
+        </div>
+        <div class="text-xs font-semibold text-[var(--muted-foreground)] mt-2">👆 Clique para revelar a resposta + macete</div>
+      `;
+
+      back.style.borderColor = cls.color;
+      back.style.background = `linear-gradient(155deg, rgba(${cls.rgb}, 0.14), rgba(${cls.rgb}, 0.04)), var(--card)`;
+      back.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold text-white" style="background:${cls.badgeBg}">${cls.num}</span>
+            <h3 class="text-xl font-extrabold">${cls.name}</h3>
+          </div>
+          <span class="text-xs font-bold px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--background)]">${cls.group === 'variavel' ? '🔄 Variável' : '🪨 Invariável'}</span>
+        </div>
+
+        <div class="space-y-3">
+          <div class="p-3 rounded-2xl border" style="background:rgba(${cls.rgb},0.12); border-color:rgba(${cls.rgb},0.35)">
+            <div class="text-xs font-bold uppercase tracking-wider mb-1" style="color:${cls.color}">💡 Macete para Memorizar</div>
+            <p class="text-xs sm:text-sm font-medium">${cls.mnemonic}</p>
+          </div>
+
+          <div class="p-3 rounded-2xl bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)] mb-1">Exemplo na Frase</div>
+            <p class="text-xs sm:text-sm">${cls.sentences[0].text}</p>
+          </div>
+
+          <div class="p-3 rounded-2xl bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-xs font-bold uppercase tracking-wider text-[var(--warning)] mb-1">⚠️ Cuidado!</div>
+            <p class="text-xs">${cls.pitfall}</p>
+          </div>
+        </div>
+
+        <div class="text-xs text-center text-[var(--muted-foreground)]">Clique para voltar à pergunta ↺</div>
+      `;
+
+      const masterBtn = document.getElementById('fc-toggle-mastered');
+      masterBtn.textContent = mastered ? '✓ Já Memorizada' : 'Marcar como Memorizada';
+      masterBtn.className = `px-4 py-2 rounded-xl text-xs font-semibold border transition-colors ${
+        mastered
+          ? 'bg-emerald-600 text-white border-emerald-600'
+          : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--background)]'
+      }`;
+    }
+
+    document.getElementById('flashcard-el').addEventListener('click', () => {
+      state.fcFlipped = !state.fcFlipped;
+      renderFlashcard();
+    });
+    document.getElementById('fc-prev').addEventListener('click', () => {
+      state.fcIndex = (state.fcIndex - 1 + CLASSES.length) % CLASSES.length;
+      state.fcFlipped = false;
+      renderFlashcard();
+    });
+    document.getElementById('fc-next').addEventListener('click', () => {
+      state.fcIndex = (state.fcIndex + 1) % CLASSES.length;
+      state.fcFlipped = false;
+      renderFlashcard();
+    });
+    document.getElementById('fc-toggle-mastered').addEventListener('click', () => {
+      const id = CLASSES[state.fcIndex].id;
+      if (state.masteredIds.has(id)) state.masteredIds.delete(id);
+      else state.masteredIds.add(id);
+      saveMastered();
+      renderFlashcard();
+      renderMindMap();
+      renderCardsGrid();
+    });
+    document.getElementById('fc-open-detail').addEventListener('click', () => {
+      openModal(CLASSES[state.fcIndex].id);
+    });
+
+    function renderQuiz() {
+      const container = document.getElementById('quiz-container');
+      if (state.quizIndex >= QUIZ_QUESTIONS.length) {
+        const pct = Math.round((state.quizScore / QUIZ_QUESTIONS.length) * 100);
+        const msg = pct >= 80 ? '🏆 Mestre da Morfologia!' : pct >= 50 ? '👏 Muito bom! Continue praticando!' : '📚 Hora de revisar o Mapa Mental!';
+        container.innerHTML = `
+          <div class="text-center py-6 space-y-4">
+            <div class="text-3xl font-extrabold">${msg}</div>
+            <p class="text-sm text-[var(--muted-foreground)]">Você acertou <strong class="text-[var(--foreground)]">${state.quizScore} de ${QUIZ_QUESTIONS.length}</strong> questões (${pct}%).</p>
+            <div class="flex flex-wrap justify-center gap-2 pt-2">
+              <button onclick="resetQuiz()" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[var(--primary)] text-[var(--primary-foreground)]">🔄 Tentar Novamente</button>
+              <button onclick="switchTab('mindmap')" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border border-[var(--border)] bg-[var(--background)]">🗺️ Voltar ao Mapa</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const item = QUIZ_QUESTIONS[state.quizIndex];
+      const cls = getClassById(item.cls);
+      const answered = state.quizAnswered !== null;
+
+      container.innerHTML = `
+        <div class="flex items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+          <span class="font-bold">Questão ${state.quizIndex + 1} de ${QUIZ_QUESTIONS.length}</span>
+          <span class="font-semibold tabular-nums">Acertos: ${state.quizScore}</span>
+        </div>
+
+        <div class="w-full h-2 rounded-full bg-[var(--background)] overflow-hidden">
+          <div class="h-full bg-[var(--primary)] transition-all" style="width:${((state.quizIndex + (answered ? 1 : 0)) / QUIZ_QUESTIONS.length) * 100}%"></div>
+        </div>
+
+        <h3 class="text-base sm:text-lg font-bold leading-snug">${item.q}</h3>
+
+        <div class="space-y-2.5">
+          ${item.options.map((opt, idx) => {
+            let btnClass = 'bg-[var(--background)] border-[var(--border)] hover:border-[var(--primary)]';
+            if (answered) {
+              if (idx === item.correct) btnClass = 'bg-emerald-600/15 border-emerald-600 font-bold';
+              else if (idx === state.quizAnswered) btnClass = 'bg-rose-600/15 border-rose-600';
+              else btnClass = 'bg-[var(--background)] border-[var(--border)] opacity-60';
+            }
+            return `
+              <button ${answered ? 'disabled' : ''} onclick="answerQuiz(${idx})" class="w-full text-left px-4 py-3 rounded-2xl border-2 text-xs sm:text-sm transition-all flex items-center justify-between gap-2 ${btnClass}">
+                <span>${opt}</span>
+                ${answered && idx === item.correct ? '<span class="text-emerald-500 font-bold">✓</span>' : ''}
+                ${answered && idx === state.quizAnswered && idx !== item.correct ? '<span class="text-rose-500 font-bold">✕</span>' : ''}
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        ${answered ? `
+          <div class="p-4 rounded-2xl border space-y-2" style="background:rgba(${cls.rgb},0.1); border-color:${cls.color}">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs font-bold">${state.quizAnswered === item.correct ? '✅ Resposta Certa!' : '💡 Veja a explicação:'}</span>
+              <button onclick="openModal('${cls.id}')" class="text-xs font-bold underline" style="color:${cls.color}">Revisar ${cls.name}</button>
+            </div>
+            <p class="text-xs sm:text-sm">${item.explain}</p>
+            <div class="pt-1 flex justify-end">
+              <button onclick="nextQuiz()" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)]">
+                ${state.quizIndex + 1 === QUIZ_QUESTIONS.length ? 'Ver Resultado Final →' : 'Próxima Questão →'}
+              </button>
+            </div>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function answerQuiz(idx) {
+      if (state.quizAnswered !== null) return;
+      state.quizAnswered = idx;
+      if (idx === QUIZ_QUESTIONS[state.quizIndex].correct) {
+        state.quizScore += 1;
+      }
+      renderQuiz();
+    }
+
+    function nextQuiz() {
+      state.quizIndex += 1;
+      state.quizAnswered = null;
+      renderQuiz();
+    }
+
+    function resetQuiz() {
+      state.quizIndex = 0;
+      state.quizScore = 0;
+      state.quizAnswered = null;
+      renderQuiz();
+    }
+
+    document.querySelectorAll('.study-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.studyMode = btn.dataset.studyMode;
+        renderStudy();
+      });
+    });
+
+    // =========================================================================
+    // 10. DETAIL DOSSIER MODAL (FULL INFO + SUBTYPES + EXAMPLES + NAV)
+    // =========================================================================
+    const modal = document.getElementById('detail-modal');
+
+    function openModal(id) {
+      if (dragMoved) return;
+      const cls = getClassById(id);
+      if (!cls) return;
+      state.modalId = id;
+
+      const idx = CLASSES.findIndex(c => c.id === id);
+      const prevCls = CLASSES[(idx - 1 + CLASSES.length) % CLASSES.length];
+      const nextCls = CLASSES[(idx + 1) % CLASSES.length];
+      const mastered = state.masteredIds.has(id);
+
+      document.getElementById('modal-header').style.background = `linear-gradient(135deg, rgba(${cls.rgb}, 0.18), rgba(${cls.rgb}, 0.04)), var(--card)`;
+      document.getElementById('modal-header').innerHTML = `
+        <div class="flex items-start gap-3.5 min-w-0">
+          <div class="shrink-0 p-1.5 rounded-2xl bg-[var(--background)] border border-[var(--border)]">
+            ${getIllustrationSVG(cls.id, 68)}
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold text-white" style="background:${cls.badgeBg}">${cls.num}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--border)] bg-[var(--background)]">
+                ${cls.group === 'variavel' ? '🔄 Classe Variável' : '🪨 Classe Invariável'}
+              </span>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border border-[var(--border)] bg-[var(--background)]">
+                ${getShapeIconSVG(cls.shape, cls.color, 16)} ${cls.shapeLabel}
+              </span>
+            </div>
+            <h2 id="modal-title" class="text-xl sm:text-2xl font-extrabold mt-1">${cls.name}</h2>
+            <p class="text-xs sm:text-sm font-semibold" style="color:${cls.color}">${cls.nickname}</p>
+          </div>
+        </div>
+        <button onclick="closeModal()" aria-label="Fechar janela" class="w-9 h-9 rounded-full border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--card)] flex items-center justify-center text-sm font-bold shrink-0">✕</button>
+      `;
+
+      document.getElementById('modal-body').innerHTML = `
+        <!-- Meaning & Mnemonic -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-4 rounded-2xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+            <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">📖 Significado</div>
+            <p class="text-xs sm:text-sm leading-relaxed">${cls.meaning}</p>
+          </div>
+          <div class="p-4 rounded-2xl border space-y-1" style="background:rgba(${cls.rgb},0.11); border-color:${cls.color}">
+            <div class="text-xs font-bold uppercase tracking-wider" style="color:${cls.color}">💡 Macete para Memorizar</div>
+            <p class="text-xs sm:text-sm leading-relaxed font-medium">${cls.mnemonic}</p>
+          </div>
+        </div>
+
+        <!-- Quick Examples -->
+        <div class="space-y-2">
+          <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">✨ Palavras-Exemplo</div>
+          <div class="flex flex-wrap gap-2">
+            ${cls.examplesQuick.map((ex, i) => `
+              <span class="px-3 py-1.5 text-xs sm:text-sm font-bold ${i % 2 === 0 ? 'rounded-full' : 'rounded-xl'} border-2" style="background:rgba(${cls.rgb},0.09); border-color:${cls.color}">${ex}</span>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Subtypes -->
+        <div class="space-y-2.5">
+          <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">🧩 Classificações &amp; Subdivisões</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ${cls.subtypes.map(sub => `
+              <div class="p-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+                <div class="text-xs sm:text-sm font-bold" style="color:${cls.color}">${sub.name}</div>
+                <p class="text-xs text-[var(--muted-foreground)]">${sub.desc}</p>
+                <div class="flex flex-wrap gap-1 pt-0.5">
+                  ${sub.examples.map(ex => `<span class="px-2 py-0.5 rounded-lg text-xs font-semibold bg-[var(--card)] border border-[var(--border)]">${ex}</span>`).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Contextual Sentences -->
+        <div class="space-y-2">
+          <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">📝 Exemplos em Frases</div>
+          <div class="space-y-2">
+            ${cls.sentences.map(s => `
+              <div class="p-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+                <p class="text-xs sm:text-sm leading-relaxed">${s.text}</p>
+                <p class="text-xs text-[var(--muted-foreground)]">↳ ${s.note}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Pitfall -->
+        <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/40 space-y-1">
+          <div class="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">⚠️ Pegadinha Clássica (Não Confunda!)</div>
+          <p class="text-xs sm:text-sm leading-relaxed">${cls.pitfall}</p>
+        </div>
+      `;
+
+      document.getElementById('modal-footer').innerHTML = `
+        <button onclick="openModal('${prevCls.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--background)]">← ${prevCls.name}</button>
+        <button onclick="toggleMasteredFromModal('${cls.id}')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
+          mastered ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]'
+        }">
+          ${mastered ? '✓ Memorizada' : 'Marcar como Memorizada'}
+        </button>
+        <button onclick="openModal('${nextCls.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--background)]">${nextCls.name} →</button>
+      `;
+
+      modal.classList.remove('hidden');
+    }
+
+    function toggleMasteredFromModal(id) {
+      if (state.masteredIds.has(id)) state.masteredIds.delete(id);
+      else state.masteredIds.add(id);
+      saveMastered();
+      openModal(id);
+      renderMindMap();
+      renderCardsGrid();
+      if (state.activeTab === 'study' && state.studyMode === 'flashcards') renderFlashcard();
+    }
+
+    function closeModal() {
+      modal.classList.add('hidden');
+      state.modalId = null;
+    }
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    // =========================================================================
+    // 11. TAB SWITCHING & KEYBOARD SHORTCUTS
+    // =========================================================================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = `tab-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 border ${
+          active
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--card)]'
+        }`;
+      });
+
+      ['mindmap', 'cards', 'xray', 'study'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== tab);
+      });
+
+      if (tab === 'mindmap') {
+        requestAnimationFrame(fitToView);
+      } else if (tab === 'cards') {
+        renderCardsGrid();
+      } else if (tab === 'xray') {
+        renderXray();
+      } else if (tab === 'study') {
+        renderStudy();
+      }
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && state.modalId) closeModal();
+      if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (state.activeTab === 'mindmap' && !state.modalId) {
+        if (e.key === '+' || e.key === '=') zoomAt(1.18);
+        if (e.key === '-') zoomAt(0.85);
+        if (e.key === '0') fitToView();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (state.activeTab === 'mindmap') fitToView();
+    });
+
+    // =========================================================================
+    // 12. STANDALONE BROWSER THEME SUPPORT + BOOTSTRAP
+    // =========================================================================
+    const STANDALONE_TOKENS = {
+      light: {
+        '--background': '#f8fafc',
+        '--card': '#ffffff',
+        '--foreground': '#0f172a',
+        '--muted-foreground': '#475569',
+        '--border': '#cbd5e1',
+        '--card-border': '#e2e8f0',
+        '--primary': '#2563eb',
+        '--primary-foreground': '#ffffff',
+        '--success': '#16a34a',
+        '--warning': '#d97706'
+      },
+      dark: {
+        '--background': '#0b1120',
+        '--card': '#111827',
+        '--foreground': '#f1f5f9',
+        '--muted-foreground': '#94a3b8',
+        '--border': '#334155',
+        '--card-border': '#1e293b',
+        '--primary': '#3b82f6',
+        '--primary-foreground': '#ffffff',
+        '--success': '#22c55e',
+        '--warning': '#f59e0b'
+      }
+    };
+
+    let standaloneThemeMode = 'light';
+    try {
+      const savedTheme = localStorage.getItem('pt_classes_theme');
+      if (savedTheme === 'dark' || savedTheme === 'light') {
+        standaloneThemeMode = savedTheme;
+      } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        standaloneThemeMode = 'dark';
+      }
+    } catch (_) {}
+
+    function syncStandaloneTheme() {
+      const hasHostTheme = Boolean(getComputedStyle(document.documentElement).getPropertyValue('--background').trim());
+      const btn = document.getElementById('standalone-theme-btn');
+      if (hasHostTheme) {
+        Object.keys(STANDALONE_TOKENS.light).forEach(k => document.body.style.removeProperty(k));
+        if (btn) btn.classList.add('hidden');
+        return;
+      }
+      const palette = STANDALONE_TOKENS[standaloneThemeMode];
+      Object.entries(palette).forEach(([k, v]) => document.body.style.setProperty(k, v));
+      if (btn) {
+        btn.classList.remove('hidden');
+        btn.textContent = standaloneThemeMode === 'dark' ? '☀️ Claro' : '🌙 Escuro';
+      }
+    }
+
+    function toggleStandaloneTheme() {
+      standaloneThemeMode = standaloneThemeMode === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('pt_classes_theme', standaloneThemeMode); } catch (_) {}
+      syncStandaloneTheme();
+    }
+
+    window.addEventListener('themechange', syncStandaloneTheme);
+
+    syncStandaloneTheme();
+    saveMastered();
+    setGroupFilter('all');
+    renderMindMap();
+    switchTab('mindmap');
+  </script>
+</body>
+</html>
